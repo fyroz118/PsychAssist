@@ -1,31 +1,56 @@
-# Setup
+# PsychAssist Setup
 
-## 1. Minimum install (works right away)
-    pip install -r requirements.txt
-    streamlit run PsychAssist_streamlit.py
+## 1. Local development
 
-No secrets needed. SQLite, no auth, no encryption. Perfect for testing.
+```bash
+pip install -r requirements.txt
+streamlit run PsychAssist_streamlit.py
+```
 
-## 2. Authentication
+Local development defaults to SQLite and does not require sign-in. Use synthetic or de-identified data only.
 
-The sign-in gate is disabled in the current version. The app is accessible to anyone with its URL. Do not use a public deployment with identifiable patient data.
-## 3. Turn on encryption (#25)
-    python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-Paste the key into `[encryption] key` in secrets.toml. New notes are
-encrypted at rest; existing plaintext notes still load.
+## 2. Hosted deployment — authentication is required
 
-## 4. Turn on Postgres / Supabase (#17)
-Create a project on supabase.com, copy the "Connection string (URI)" into
-`[database] url`. Restart. Tables are auto-created on first run.
+Before sharing a hosted URL, configure Streamlit secrets using `.streamlit/secrets.toml.example` as a template.
 
-## 5. GitHub Actions (#33)
-Push the `.github/workflows/ci.yml` file. Tests run automatically.
+Minimum configuration:
 
-## 6. Pre-commit (#35)
-    pip install pre-commit
-    pre-commit install
-Now black + ruff run on every commit.
+```toml
+[app]
+require_auth = true
 
-## 7. Streamlit Cloud
-Point Main file path at `PsychAssist_streamlit.py`, add the same
-`secrets.toml` content via the app's "Secrets" section, deploy.
+[auth.users]
+clinician_one = "REPLACE_WITH_A_LONG_UNIQUE_PASSWORD"
+```
+
+Do not commit real secrets. Prefer individual accounts over a shared password. The current app has no full role-based access-control system.
+
+## 3. Encryption limitation
+
+Generate a Fernet key:
+
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Place it under `[encryption] key`. This feature currently encrypts handwritten-note payloads only; it does not encrypt every patient field, the database file, or exported backups.
+
+## 4. PostgreSQL
+
+Set `[database] url` to a PostgreSQL connection string with TLS. If the configured database is unavailable, the app stops rather than silently switching to SQLite. PostgreSQL support still requires integration testing and migration validation before production use.
+
+## 5. Deployment checklist
+
+- Enable authentication and use unique credentials.
+- Use a managed database with restricted access, TLS, backups, and restore testing.
+- Keep patient data out of public demos, screenshots, logs, and GitHub issues.
+- Review `SECURITY.md` and `COMMERCIAL_READINESS.md`.
+- Obtain legal, privacy, security, and clinical review before any real-patient pilot.
+
+## 6. Tests
+
+```bash
+pip install -r requirements.txt pytest
+python -m py_compile PsychAssist_streamlit.py
+pytest -q
+```
