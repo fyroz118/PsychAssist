@@ -1,4 +1,4 @@
-# PsychAssist Web
+# PsychAssist — Clinical Assessment Prototype
 
 Clinical decision-support tool for structured psychiatric assessment.
 
@@ -14,6 +14,14 @@ All outputs must be verified by a qualified clinician.
 - Treatment tracker
 - Simple clinical chatbot
 - Local history & report download
+
+## Status and safety
+
+PsychAssist is an early-stage prototype, not a validated diagnostic tool, production clinical information system, or approved medical device. Clinician review is required. Do not enter identifiable patient data into an unauthenticated or unreviewed deployment.
+
+For hosted deployments, configure `[app] require_auth = true` and individual `[auth.users]` credentials in Streamlit secrets. The default local-development mode has no login.
+
+See [SECURITY.md](SECURITY.md) and [COMMERCIAL_READINESS.md](COMMERCIAL_READINESS.md) before any pilot or commercial use.
 
 ## Run locally
 ```bash
@@ -158,7 +166,7 @@ psycopg2-binary>=2.9.9
 - Data stored in SQLite inside the Streamlit container is lost on every
   redeploy or reboot. For persistent storage, configure the
   `[database] url` secret (Postgres / Supabase).
-- No sign-in gate is enabled. Anyone with the app URL can access it; do not enter identifiable patient information on a publicly hosted instance.
+- Authentication is optional for local development. Hosted deployments must set `[app] require_auth = true` and configure credentials; otherwise anyone with the app URL can access it.
 - The drug interaction table is curated and non-exhaustive; it does not
   replace a full interaction database.
 - Undo on the handwriting canvas is snapshot-based, not per-stroke.
