@@ -1,182 +1,65 @@
 # PsychAssist — Clinical Assessment Prototype
 
-Clinical decision-support tool for structured psychiatric assessment.
+PsychAssist is an early-stage Streamlit prototype for structured psychiatric assessment workflows, screening-scale scoring, clinical notes, treatment tracking, follow-up, reporting, and basic service-level summaries.
 
-**This is NOT a medical device and does NOT provide diagnoses.**  
-All outputs must be verified by a qualified clinician.
+**Clinical safety:** PsychAssist is not a validated diagnostic instrument, production clinical information system, or approved medical device. Its outputs are decision-support aids only. A qualified clinician must independently assess and verify all findings. Do not use its scores as the sole basis for diagnosis, triage, prescribing, or emergency decisions.
 
 ## Features
-- Full clinical assessment with syndrome scoring
-- Formal diagnostic criteria checks (MDD, Mania, Schizophrenia, Delirium)
-- Organic psychosis screen & mixed features
-- Risk stratification with emergency alerts
-- PHQ-9 and GAD-7 scoring
-- Treatment tracker
-- Simple clinical chatbot
-- Local history & report download
 
-## Status and safety
+- Structured psychiatric assessment and report generation
+- Symptom-based syndrome support and differential prompts
+- PHQ-9, GAD-7, ADHD and additional screening-scale pages
+- Clinical notes, treatment tracking and follow-up
+- Patient history, audit log, trends and service-level summaries
+- PDF, CSV and Excel export; local SQLite backup and restore
+- Optional PostgreSQL database connection
+- Optional secret-based sign-in for hosted deployments
 
-PsychAssist is an early-stage prototype, not a validated diagnostic tool, production clinical information system, or approved medical device. Clinician review is required. Do not enter identifiable patient data into an unauthenticated or unreviewed deployment.
+## Status and deployment safety
 
-For hosted deployments, configure `[app] require_auth = true` and individual `[auth.users]` credentials in Streamlit secrets. The default local-development mode has no login.
+This is a prototype, not a production-ready clinical product. Local development defaults to SQLite without sign-in and should use synthetic or de-identified data only.
 
-See [SECURITY.md](SECURITY.md) and [COMMERCIAL_READINESS.md](COMMERCIAL_READINESS.md) before any pilot or commercial use.
+For every hosted deployment, set `[app] require_auth = true` and configure individual `[auth.users]` credentials in Streamlit secrets. Never commit real secrets or use a publicly accessible unauthenticated deployment with identifiable patient data.
+
+The optional Fernet feature encrypts handwritten-note payloads only. It does not encrypt every patient field, the database file, or downloaded exports. A full role-based access-control system, independent security assessment, clinical validation, and regulatory review are not yet complete.
+
+See [SECURITY.md](SECURITY.md), [COMMERCIAL_READINESS.md](COMMERCIAL_READINESS.md), and [setup.md](setup.md) before any pilot or commercial use.
 
 ## Run locally
+
 ```bash
 pip install -r requirements.txt
 streamlit run PsychAssist_streamlit.py
-
-
-
-Updates:
-
-```markdown
-
-## Changelog — Recent Updates
-
-### v5.0 — Full Feature Bundle
-
-Large update bundling 30+ new features. The app runs out-of-the-box with
-SQLite and no authentication; optional features activate automatically when
-the corresponding secrets are added.
-
-**New pages**
-- Treatment Tracker — start / update / stop medications per patient,
-  adherence and side-effect log, full history.
-- More Scales — C-SSRS, AUDIT-C, DAST-10, MDQ, PCL-5, YMRS, MMSE
-  (short, single-page versions with interpretation).
-- ICD-11 / DSM-5-TR Lookup — code, criteria summary and common
-  differentials for 10 major diagnoses.
-- Drug Interactions — curated reference table plus a per-patient check
-  against currently active medications.
-- Trends — risk timeline and PHQ-9 / GAD-7 line charts per patient.
-- Outcomes — service-level dashboard (symptoms improved, adherence,
-  global impression, percentage improved).
-- Audit Log — every database write is logged with user and timestamp.
-- Backup & Restore — download an Excel backup of all tables, download
-  the raw SQLite file, or upload a previous DB to restore.
-
-**Enhanced existing pages**
-- Assessment — unchanged clinically; every write now records the current
-  user and an audit entry.
-- Counselling & Notes — multi-colour pen (8 presets + custom colour
-  picker), eraser tool with adjustable size, full-screen drawing mode,
-  undo / snapshot history, SVG download, "load previous note as
-  background" for re-editing, and inline voice dictation (browser Web
-  Speech API).
-- Report — added one-click PDF export (fpdf2); past reports remain
-  browseable.
-- History — free-text search and 25-row pagination.
-- Patient Database — search by name, per-patient assessments and
-  treatment list.
-- Epidemiology — date-range window filter.
-
-**New cross-cutting features**
-- Sidebar global patient selector with auto-fill across all forms.
-- Sidebar badges: overdue follow-ups and open high-risk count.
-- Dark-mode toggle.
-- Soft delete on every table (`deleted_at` column); all queries filter it.
-- Excel multi-sheet export of all tables.
-- Print CSS for clean Ctrl+P output.
-
-**Optional features (activate via `.streamlit/secrets.toml`)**
-- Fernet encryption of handwritten notes at rest.
-- PostgreSQL / Supabase backend (SQLite used if absent).
-
-**Project hygiene**
-- `requirements.txt` extended with `fpdf2`, `openpyxl`,
-  `cryptography`, `psycopg2-binary`.
-- `.streamlit/secrets.toml.example` template.
-- `Dockerfile` and `docker-compose.yml`.
-- `tests/test_scoring.py` — pytest suite for scoring functions.
-- `.github/workflows/ci.yml` — syntax check and tests on every push.
-- `.pre-commit-config.yaml` — black + ruff.
-- `SETUP.md` — encryption, Postgres, CI, and pre-commit setup.
-
----
-
-### v4.4 — Full-screen button fix
-
-- Fixed `StreamlitWidgetAlreadyInstantiatedError` when toggling
-  full-screen. The state change moved into an `on_click` callback so it
-  runs before Streamlit re-creates the widget.
-
----
-
-### v4.3 — Enhanced handwriting canvas
-
-- Multi-colour pen: 8 preset colours plus a custom colour picker.
-- Eraser tool with adjustable size.
-- Full-screen drawing mode (hides sidebar and header, expands canvas to
-  1600×900).
-- True clear-canvas (implemented via widget-key bump).
-- Empty-canvas detection before saving — no more false "saved" messages.
-
----
-
-### v4.2 — IndentationError fix and cleanup
-
-- Removed the top module docstring and converted all multi-line SQL to
-  single-line concatenated strings to eliminate paste-induced
-  `IndentationError`.
-- Replaced non-ASCII box characters in the report text with plain ASCII.
-
----
-
-### v4.1 — `st.canvas` fix
-
-- Streamlit has no built-in canvas widget. `st.canvas(...)` raised
-  `AttributeError`. Replaced with
-  [`streamlit-drawable-canvas`](https://github.com/andfanilo/streamlit-drawable-canvas).
-- Handwritten notes are now stored as base64 PNG data URLs in SQLite.
-- Fixed swapped column indices when displaying saved counselling notes.
-- Fixed `NameError: name 'conn' is not defined` on the Assessment and
-  ADHD pages.
-- Fixed ADHD `INSERT` column names.
-- Fixed placeholder count in the Assessment `INSERT` (31 columns,
-  previously 30 placeholders).
-
----
-
-### Dependency additions
-
-The following packages were added to `requirements.txt` across these
-updates:
-
 ```
 
-streamlit>=1.32
-streamlit-drawable-canvas>=0.9.3
-pillow>=10.0.0
-pandas>=2.0.0
-numpy>=1.24
-fpdf2>=2.7.0
-openpyxl>=3.1.0
-cryptography>=42.0.0
-psycopg2-binary>=2.9.9
+## Tests
 
+```bash
+pip install -r requirements.txt pytest
+python -m py_compile PsychAssist_streamlit.py
+pytest -q
 ```
 
----
+## Repository structure
 
-### Known limitations
+- `PsychAssist_streamlit.py` — Streamlit application
+- `tests/` — automated tests
+- `.streamlit/secrets.toml.example` — configuration template; never put real credentials here
+- `SECURITY.md` — current security limitations and minimum safeguards
+- `COMMERCIAL_READINESS.md` — product and commercial-readiness roadmap
+- `USER_GUIDE.md` — user workflow guide
+- `setup.md` — local and hosted setup instructions
 
-- Data stored in SQLite inside the Streamlit container is lost on every
-  redeploy or reboot. For persistent storage, configure the
-  `[database] url` secret (Postgres / Supabase).
-- Authentication is optional for local development. Hosted deployments must set `[app] require_auth = true` and configure credentials; otherwise anyone with the app URL can access it.
-- The drug interaction table is curated and non-exhaustive; it does not
-  replace a full interaction database.
-- Undo on the handwriting canvas is snapshot-based, not per-stroke.
+## Current limitations
 
----
+- Local SQLite data can be lost if the host's filesystem is ephemeral or the app is redeployed.
+- Hosted authentication must be explicitly enabled and configured.
+- There is no complete role-based access-control system.
+- Handwritten-note encryption does not encrypt all patient records or exports.
+- PostgreSQL support requires integration testing and migration validation before production use.
+- The drug-interaction reference is curated and non-exhaustive.
+- Clinical logic and screening-scale implementations require qualified review and rights/licensing checks.
 
-### Disclaimer
+## Licence and third-party rights
 
-This tool is clinical decision support only. It is not a diagnosis and
-does not replace clinical judgement. Do not use it as the sole basis for
-any clinical decision.
-
-```
+No open-source licence is currently granted for this repository. All rights in original project materials are reserved by their respective owners, subject to third-party software, instrument, content, and data rights. Contact the repository owner for commercial licensing discussions. This notice does not claim ownership of third-party materials.
