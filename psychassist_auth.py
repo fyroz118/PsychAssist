@@ -15,7 +15,7 @@ def valid_login(username, password, user_names=None, app_password=None):
         if expected is None:
             return False
         expected = str(expected)
-        return bool(expected) and hmac.compare_digest(str(password), expected)
+        return bool(expected) and hmac.compare_digest(str(password).encode("utf-8"), expected.encode("utf-8"))
     if app_password:
-        return hmac.compare_digest(str(password), str(app_password))
+        return hmac.compare_digest(str(password).encode("utf-8"), str(app_password).encode("utf-8"))
     return False
