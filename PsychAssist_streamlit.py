@@ -722,6 +722,10 @@ def sidebar_context():
         st.caption("Clinical decision support — clinician verification required")
         if USE_AUTH:
             st.caption("Signed in as: " + str(st.session_state.get("user", "clinician")))
+            st.warning(
+                "Authentication does not yet provide clinician-level patient-data "
+                "isolation. Do not use for multi-clinician production records."
+            )
             if st.button("Sign out", key="psychassist_signout"):
                 st.session_state.pop("authed", None)
                 st.session_state.pop("user", None)
@@ -1101,7 +1105,7 @@ if page == "Assessment":
                 org_lvl, org_sc = organic_psychosis_detector(selected, onset_s, fluc, sz, focal, hi)
                 risk_lvl, risk_rec, risk_sc = risk_assessment(selected, risk_suicide, risk_command, risk_violent, risk_means)
                 mse = generate_mse(speech, affect, thought, insight, judgment)
-                rep = "\n".join(["=" * 60, "PSYCHASSIST CLINICAL REPORT", "=" * 60, "", "Patient: " + name + " | Age: " + str(age) + " | Sex: " + sex, "Syndrome: " + top + " | Severity: " + sev, "", "MSE: " + mse, "", "Risk: " + risk_lvl + " (" + str(risk_sc) + "/20) - " + risk_rec, "Organic: " + org_lvl + " (" + str(org_sc) + "/25)"])
+                rep = "\n".join(["=" * 60, "PSYCHASSIST CLINICAL REPORT", "=" * 60, "", "Patient: " + name + " | Age: " + str(age) + " | Sex: " + sex, "Syndrome: " + top + " | Severity: " + sev, "", "MSE: " + mse, "", "Risk review: " + risk_lvl + " (indicator score " + str(risk_sc) + ") - " + risk_rec, "Organic: " + org_lvl + " (" + str(org_sc) + "/25)"])
                 ai = generate_ai_insights(top, sev, risk_lvl, formal)
                 c = db()
                 c.execute("INSERT INTO assessments (patient_name, age, sex, symptoms, syndrome, severity, risk_level, formal_diagnoses, organic_level, organic_score, functional_impairment, mse, duration, onset, pattern, speech, affect, thought_process, insight, judgment, substance_use, neuro_findings, report_text, ai_insights, mdd_criteria, mania_criteria, schizophrenia_criteria, delirium_criteria, mixed_features, symptom_weight, created_by, timestamp) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (name, str(age), sex, ", ".join(selected), top, sev, risk_lvl, str(formal), org_lvl, org_sc, ", ".join(func_imp), mse, duration, onset, pattern, speech, affect, thought, insight, judgment, ", ".join(substance), ", ".join(neuro), rep, ai, str(formal[0]) if formal else "", "", "", "", 1 if mixed_features_detector(selected) else 0, round(sum(0.1 for _ in selected), 2), st.session_state.get("user", "?"), str(datetime.now())))
