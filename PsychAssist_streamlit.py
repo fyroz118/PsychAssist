@@ -15,7 +15,7 @@
 # v5.0
 #   * Treatment tracker, multi-step undo, PDF export, ICD lookup,
 #     drug interactions, trends, outcomes, audit log, backup/restore,
-#     Postgres/Supabase support, auth gate, encryption, dark mode,
+#     Postgres/Supabase support, optional auth, note encryption, dark mode,
 #     sidebar badges, global patient selector, voice dictation.
 #
 # v4.x
@@ -94,8 +94,12 @@ USE_ENCRYPTION = bool(FERNET_KEY and HAS_FERNET)
 
 def _valid_login(username, password):
     """Validate credentials supplied through Streamlit secrets."""
-    if isinstance(USER_NAMES, dict) and username in USER_NAMES:
-        expected = str(USER_NAMES[username])
+    try:
+        expected = USER_NAMES.get(username) if username else None
+    except Exception:
+        expected = None
+    if expected is not None:
+        expected = str(expected)
         return bool(expected) and hmac.compare_digest(str(password), expected)
     if APP_PASSWORD:
         return hmac.compare_digest(str(password), str(APP_PASSWORD))
