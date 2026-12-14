@@ -2,7 +2,8 @@ import pytest
 
 from psychassist_logic import (
     severity_grader, depressive_logic, mania_logic, psychosis_logic,
-    delirium_logic, risk_assessment, phq9_severity, gad7_severity,
+    delirium_logic, risk_assessment, diagnose_mdd, diagnose_mania,
+    diagnose_schizophrenia, diagnose_delirium, phq9_severity, gad7_severity,
 )
 from psychassist_auth import valid_login
 from psychassist_db import adapt_sql
@@ -16,8 +17,8 @@ def test_severity_grader():
 
 
 def test_depressive_logic_core():
-    s = ["Low mood", "Anhedonia", "Fatigue", "Hopelessness", "Suicidal thoughts"]
-    assert depressive_logic(s, "Weeks", "Depressed") > 10
+    symptoms = ["Low mood", "Anhedonia", "Fatigue", "Hopelessness", "Suicidal thoughts"]
+    assert depressive_logic(symptoms, "Weeks", "Depressed") > 10
 
 
 def test_mania_requires_core():
@@ -38,10 +39,35 @@ def test_delirium_requires_confusion_and_disorientation():
                           "Days", "Sudden", True) > 15
 
 
-def test_risk_levels():
-    lvl, rec, score = risk_assessment(
-        ["Suicidal thoughts"], True, False, False, True)
-    assert lvl in ("HIGH RISK", "CRITICAL RISK")
+def test_suicide_risk_never_auto_labels_low():
+    level, recommendation, score = risk_assessment([], False, False, False, False)
+    assert level == "NOT DETERMINED"
+    assert "not evidence of low risk" in recommendation
+    assert score == 0
+
+
+def test_suicidal_ideation_requires_review():
+    level, recommendation, score = risk_assessment(["Suicidal thoughts"], False, False, False, False)
+    assert level == "SAFETY REVIEW REQUIRED"
+    assert "direct suicide assessment" in recommendation
+    assert score > 0
+
+
+def test_plan_or_command_triggers_urgent_review():
+    level, recommendation, score = risk_assessment([], True, False, False, False)
+    assert level == "URGENT SAFETY REVIEW"
+    assert "Immediate in-person clinical assessment" in recommendation
+
+
+def test_screening_patterns_are_not_confirmed_diagnoses():
+    mdd = diagnose_mdd(["Low mood", "Anhedonia", "Fatigue", "Hopelessness"], "Weeks", "Impaired")
+    mania = diagnose_mania(["Reduced sleep", "Increased energy", "Grandiosity", "Pressured speech"], "Weeks")
+    psychosis = diagnose_schizophrenia(["Delusions", "Auditory hallucinations"], "Years")
+    delirium = diagnose_delirium(["Confusion", "Disorientation", "Fluctuating attention"], "Days", True)
+    for result in (mdd, mania, psychosis, delirium):
+        assert result is not None
+        assert result["status"].startswith("POSSIBLE PATTERN")
+        assert result["confidence"] == "NOT ESTABLISHED"
 
 
 def test_scale_severities():
@@ -73,7 +99,6 @@ def test_postgres_sql_adapter():
     assert "SERIAL PRIMARY KEY" in adapted
     assert "name=%s" in adapted
     assert adapt_sql(sql, use_postgres=False) == sql
-
 
 
 def test_login_supports_unicode_passwords():
