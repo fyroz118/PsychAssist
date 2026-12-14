@@ -6,13 +6,9 @@
 
 No secrets needed. SQLite, no auth, no encryption. Perfect for testing.
 
-## 2. Turn on auth (#23)
-Copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml`,
-fill in `[auth]`, restart. Users map:
-    [auth.users]
-    alice = "alice-pass"
-    bob   = "bob-pass"
+## 2. Authentication
 
+The sign-in gate is disabled in the current version. The app is accessible to anyone with its URL. Do not use a public deployment with identifiable patient data.
 ## 3. Turn on encryption (#25)
     python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 Paste the key into `[encryption] key` in secrets.toml. New notes are
