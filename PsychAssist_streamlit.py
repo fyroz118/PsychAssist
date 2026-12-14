@@ -28,6 +28,7 @@ import os
 import re
 import base64
 import hashlib
+import hmac
 import random
 import sqlite3
 import time
@@ -81,10 +82,66 @@ def _secret(*path, default=None):
 
 DB_URL = _secret("database", "url", default=None)
 FERNET_KEY = _secret("encryption", "key", default=None)
-USE_AUTH = False
+APP_PASSWORD = _secret("auth", "password", default=None)
+USER_NAMES = _secret("auth", "users", default={}) or {}
+REQUIRE_AUTH = bool(_secret("app", "require_auth", default=False))
+USE_AUTH = bool(REQUIRE_AUTH or APP_PASSWORD or USER_NAMES)
 USE_PG = bool(DB_URL)
 USE_ENCRYPTION = bool(FERNET_KEY and HAS_FERNET)
 
+
+
+
+def _valid_login(username, password):
+    """Validate credentials supplied through Streamlit secrets."""
+    if isinstance(USER_NAMES, dict) and username in USER_NAMES:
+        expected = str(USER_NAMES[username])
+        return bool(expected) and hmac.compare_digest(str(password), expected)
+    if APP_PASSWORD:
+        return hmac.compare_digest(str(password), str(APP_PASSWORD))
+    return False
+
+
+def check_auth():
+    """Optional login gate; enable it for every hosted deployment."""
+    if not USE_AUTH:
+        st.session_state.user = "guest"
+        return True
+
+    if st.session_state.get("authed"):
+        last_seen = st.session_state.get("last_seen", time.time())
+        if time.time() - last_seen > SESSION_TIMEOUT_MIN * 60:
+            st.session_state.pop("authed", None)
+            st.session_state.pop("user", None)
+            st.warning("Session expired. Sign in again.")
+        else:
+            st.session_state.last_seen = time.time()
+            return True
+
+    if REQUIRE_AUTH and not APP_PASSWORD and not USER_NAMES:
+        st.error("Authentication is required but no credentials are configured.")
+        st.info("Configure [auth] password or [auth.users] in Streamlit secrets.")
+        st.stop()
+
+    st.title("PsychAssist — Sign in")
+    st.caption("Clinical decision support only. Not a diagnosis.")
+    with st.form("psychassist_login"):
+        username = st.text_input("Username") if USER_NAMES else ""
+        password = st.text_input("Password", type="password")
+        submitted = st.form_submit_button("Sign in")
+    if submitted:
+        if _valid_login(username, password):
+            st.session_state.authed = True
+            st.session_state.user = username or "clinician"
+            st.session_state.last_seen = time.time()
+            st.rerun()
+        st.error("Invalid credentials.")
+    return False
+
+
+def enforce_authentication():
+    if not check_auth():
+        st.stop()
 
 def _fernet():
     if not USE_ENCRYPTION:
@@ -116,16 +173,22 @@ def dec(text):
 
 
 def _adapt(sql):
-    return sql.replace("?", "%s") if USE_PG else sql
+    if not USE_PG:
+        return sql
+    sql = sql.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
+    return sql.replace("?", "%s")
 
 
 def get_conn():
     if USE_PG:
         try:
             import psycopg2
-            return psycopg2.connect(DB_URL)
-        except Exception:
-            pass
+            return psycopg2.connect(DB_URL, connect_timeout=10, sslmode="require")
+        except Exception as exc:
+            raise RuntimeError(
+                "The configured PostgreSQL database is unavailable. "
+                "PsychAssist stopped rather than switching to a different database."
+            ) from exc
     return sqlite3.connect(DB_PATH, check_same_thread=False)
 
 
@@ -790,7 +853,24 @@ def _clipboard_history():
 def sidebar_context():
     with st.sidebar:
         st.title("PsychAssist v5.2")
-        st.caption("Decision support only - not a diagnosis")
+        st.caption("Clinical decision support — clinician verification required")
+        if USE_AUTH:
+            st.caption("Signed in as: " + str(st.session_state.get("user", "clinician")))
+            if st.button("Sign out", key="psychassist_signout"):
+                st.session_state.pop("authed", None)
+                st.session_state.pop("user", None)
+                st.rerun()
+        else:
+            st.warning(
+                "Development mode: sign-in is disabled. Do not deploy publicly "
+                "or enter identifiable patient information."
+            )
+        if not USE_ENCRYPTION:
+            st.caption(
+                "Storage notice: application-level encryption for handwritten "
+                "notes is not configured. Use protected infrastructure and "
+                "de-identified test data."
+            )
         c = db()
         try:
             pats = [r[0] for r in c.execute("SELECT name FROM patients WHERE deleted_at IS NULL ORDER BY name").fetchall()]
@@ -1030,7 +1110,7 @@ def page_audit():
     st.dataframe(df, use_container_width=True)
 
 
-st.session_state.user = "guest"
+enforce_authentication()
 sidebar_context()
 
 
