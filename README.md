@@ -69,13 +69,11 @@ the corresponding secrets are added.
 - Sidebar global patient selector with auto-fill across all forms.
 - Sidebar badges: overdue follow-ups and open high-risk count.
 - Dark-mode toggle.
-- Session timeout (30 minutes idle) when auth is enabled.
 - Soft delete on every table (`deleted_at` column); all queries filter it.
 - Excel multi-sheet export of all tables.
 - Print CSS for clean Ctrl+P output.
 
 **Optional features (activate via `.streamlit/secrets.toml`)**
-- Authentication gate — password or per-user credentials.
 - Fernet encryption of handwritten notes at rest.
 - PostgreSQL / Supabase backend (SQLite used if absent).
 
@@ -87,7 +85,7 @@ the corresponding secrets are added.
 - `tests/test_scoring.py` — pytest suite for scoring functions.
 - `.github/workflows/ci.yml` — syntax check and tests on every push.
 - `.pre-commit-config.yaml` — black + ruff.
-- `SETUP.md` — how to turn on auth, encryption, Postgres, CI, pre-commit.
+- `SETUP.md` — encryption, Postgres, CI, and pre-commit setup.
 
 ---
 
@@ -160,7 +158,7 @@ psycopg2-binary>=2.9.9
 - Data stored in SQLite inside the Streamlit container is lost on every
   redeploy or reboot. For persistent storage, configure the
   `[database] url` secret (Postgres / Supabase).
-- The app is publicly reachable unless the `[auth]` secret is set.
+- No sign-in gate is enabled. Anyone with the app URL can access it; do not enter identifiable patient information on a publicly hosted instance.
 - The drug interaction table is curated and non-exhaustive; it does not
   replace a full interaction database.
 - Undo on the handwriting canvas is snapshot-based, not per-stroke.
