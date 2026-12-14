@@ -79,12 +79,9 @@ def _secret(*path, default=None):
         return default
 
 
-APP_PASSWORD = _secret("auth", "password", default=None)
-USER_NAMES = _secret("auth", "users", default=None)
 DB_URL = _secret("database", "url", default=None)
 FERNET_KEY = _secret("encryption", "key", default=None)
-MULTIUSER = bool(USER_NAMES)
-USE_AUTH = bool(APP_PASSWORD or USER_NAMES)
+USE_AUTH = False
 USE_PG = bool(DB_URL)
 USE_ENCRYPTION = bool(FERNET_KEY and HAS_FERNET)
 
@@ -116,47 +113,6 @@ def dec(text):
         return _fernet().decrypt(text[5:].encode()).decode()
     except Exception:
         return text
-
-
-def check_auth():
-    if not USE_AUTH:
-        st.session_state.user = "guest"
-        return True
-    if st.session_state.get("authed"):
-        return True
-    st.title("PsychAssist - Sign in")
-    st.caption("Decision support only. Not a diagnosis.")
-    with st.form("login"):
-        user = st.text_input("Username")
-        pw = st.text_input("Password", type="password")
-        ok = st.form_submit_button("Sign in")
-    if ok:
-        if USER_NAMES and user in USER_NAMES:
-            if pw == USER_NAMES[user]:
-                st.session_state.authed = True
-                st.session_state.user = user
-                st.session_state.last_seen = time.time()
-                st.rerun()
-            else:
-                st.error("Wrong password.")
-        elif APP_PASSWORD and pw == APP_PASSWORD:
-            st.session_state.authed = True
-            st.session_state.user = user or "clinician"
-            st.session_state.last_seen = time.time()
-            st.rerun()
-        else:
-            st.error("Invalid credentials.")
-    return False
-
-
-def enforce_timeout():
-    now = time.time()
-    last = st.session_state.get("last_seen", now)
-    if now - last > SESSION_TIMEOUT_MIN * 60:
-        st.session_state.authed = False
-        st.warning("Session timed out. Please sign in again.")
-        st.stop()
-    st.session_state.last_seen = now
 
 
 def _adapt(sql):
@@ -835,12 +791,6 @@ def sidebar_context():
     with st.sidebar:
         st.title("PsychAssist v5.2")
         st.caption("Decision support only - not a diagnosis")
-        if USE_AUTH:
-            u = st.session_state.get("user", "?")
-            st.caption("Signed in as: " + u)
-            if st.button("Sign out"):
-                st.session_state.authed = False
-                st.rerun()
         c = db()
         try:
             pats = [r[0] for r in c.execute("SELECT name FROM patients WHERE deleted_at IS NULL ORDER BY name").fetchall()]
@@ -1080,9 +1030,7 @@ def page_audit():
     st.dataframe(df, use_container_width=True)
 
 
-if not check_auth():
-    st.stop()
-enforce_timeout()
+st.session_state.user = "guest"
 sidebar_context()
 
 
@@ -1218,7 +1166,24 @@ if page == "Assessment":
                 st.session_state["current_ai"] = ai
                 st.session_state.patient_name = name
                 st.success("Report generated.")
-                st.rerun()
+
+    # Show the calculated report immediately on this page, not only in the
+    # separate Report page or database history.
+    current_report = st.session_state.get("current_report")
+    if current_report:
+        st.divider()
+        st.subheader("Assessment result")
+        st.code(current_report, language="text")
+        current_ai = st.session_state.get("current_ai")
+        if current_ai:
+            st.markdown(current_ai)
+        st.download_button(
+            "Download this assessment (.txt)",
+            current_report,
+            file_name="psychassist_assessment.txt",
+            mime="text/plain",
+            key="assessment_download_current",
+        )
 
 
 if page == "PHQ-9":
