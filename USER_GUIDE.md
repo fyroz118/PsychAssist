@@ -31,7 +31,7 @@ Not a diagnosis. Not a substitute for clinical judgement.
 18. Audit Log
 19. Backup & Restore
 20. Export Data
-21. Security and passwords
+21. Access, authentication and data safety
 22. Supabase and data persistence
 23. Data safety reminders
 24. Troubleshooting
@@ -52,16 +52,16 @@ A single-user Streamlit app for mental health assessment and practice. It lets y
 - View patient trends, service outcomes, and an audit log
 - Back up and restore your data
 
-All data is stored in Supabase (cloud Postgres). Nothing leaves the app
-except what you explicitly download.
+Data is stored in local SQLite by default, or in PostgreSQL if configured. Exports and downloads leave the application when you download them. Do not assume all patient data is encrypted.
 
 ---
 
 ## 2. Getting started
 
 ### Open the app
-1. Open your app URL in any browser.
-2. No sign-in is required.
+1. For local development without authentication, run the app locally.
+2. For a hosted deployment, configure authentication in Streamlit secrets before sharing the URL.
+3. Open your app URL. If authentication is enabled, sign in with your configured account.
 
 ### First-time setup
 1. Open **Register Patient** (first item in the sidebar).
