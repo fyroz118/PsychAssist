@@ -506,17 +506,12 @@ View the last 500 entries on the Audit Log page.
 
 ---
 
-## 21. Security and passwords
+## 21. Access and data safety
 
-- The app is password-gated.
-- Passwords are stored as Streamlit secrets, not in code.
-- Session times out after 30 minutes idle.
-- Every write is logged with the current user.
-
-### Change your password
-1. Streamlit Cloud → Settings → Secrets
-2. Edit `[auth] password = "new-password"`
-3. Save (app reboots automatically)
+- The sign-in feature has been removed. Anyone with the app URL can access it.
+- Do not deploy this version publicly with identifiable patient information.
+- Use synthetic or de-identified data for testing and demonstrations.
+- Every write is logged under the local user label "guest".
 
 ---
 
@@ -549,8 +544,7 @@ Supabase configured, data persists across redeploys.
 1. **Back up after every session** (Backup & Restore -> Excel)
 2. **Open the app at least once a week** to keep Supabase active
 3. **Save backups to Google Drive**, not just your phone
-4. **Do not lose your password** - it's in Streamlit secrets
-5. **Do not share the app URL** - it's password-gated but not per-user
+4. **Do not share the app URL publicly** - the app has no sign-in gate
 
 ---
 
