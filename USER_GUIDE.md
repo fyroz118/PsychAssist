@@ -42,8 +42,7 @@ Not a diagnosis. Not a substitute for clinical judgement.
 
 ## 1. What this app is
 
-A single-user, password-protected Streamlit app for mental health
-practice. It lets you:
+A single-user Streamlit app for mental health assessment and practice. It lets you:
 
 - Register patients (with automatic unique labels for same-name cases)
 - Run a structured psychiatric assessment and generate a clinical report
@@ -60,10 +59,9 @@ except what you explicitly download.
 
 ## 2. Getting started
 
-### Sign in
+### Open the app
 1. Open your app URL in any browser.
-2. Enter your password.
-3. You stay signed in for 30 minutes of inactivity.
+2. No sign-in is required.
 
 ### First-time setup
 1. Open **Register Patient** (first item in the sidebar).
@@ -81,7 +79,6 @@ mode).
 
 | Element | What it does |
 |---|---|
-| Sign out | Ends your session |
 | Current patient dropdown | Selects the active patient for every page |
 | "Duplicates appear as..." | Reminder of the label format |
 | Overdue follow-ups (red) | Count of follow-ups past their date |
@@ -561,14 +558,14 @@ Supabase configured, data persists across redeploys.
 
 | Symptom | Fix |
 |---|---|
-| Forgot password | Streamlit Cloud -> Settings -> Secrets -> edit `[auth]` |
+
 | App shows old code | Streamlit Cloud -> ⋮ -> Reboot |
 | Data missing after redeploy | Check `[database]` secret still present |
 | Supabase paused | Open Supabase dashboard, click Restore |
 | Report won't generate | Ensure patient name is filled |
 | Handwriting not saving | Draw something first |
 | Charts empty on Trends | Save a scale for that patient first |
-| Session timed out | Sign in again |
+
 | "Widget already instantiated" | Reboot the app |
 | Number input looks wrong | Use the sidebar selector, not manual typing |
 
@@ -594,7 +591,7 @@ Supabase configured, data persists across redeploys.
 - [ ] Review open high-risk badge
 - [ ] Check Audit Log for anomalies
 - [ ] Confirm Trends and Outcomes charts still load
-- [ ] Confirm the password prompt still appears on a fresh browser
+- [ ] Confirm the app opens without a sign-in prompt
 
 ---
 
