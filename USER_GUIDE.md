@@ -506,16 +506,19 @@ View the last 500 entries on the Audit Log page.
 
 ---
 
-## 21. Access and data safety
+## 21. Access, authentication and data safety
 
-- The sign-in feature has been removed. Anyone with the app URL can access it.
-- Do not deploy this version publicly with identifiable patient information.
-- Use synthetic or de-identified data for testing and demonstrations.
-- Every write is logged under the local user label "guest".
+- Local development defaults to no sign-in.
+- For every hosted deployment, set `[app] require_auth = true` in Streamlit secrets and configure credentials under `[auth.users]`.
+- Prefer individual accounts over a shared password.
+- Do not deploy publicly with identifiable patient data until authentication, database access, backups, encryption, and privacy controls have been independently reviewed.
+- The optional Fernet feature encrypts handwritten-note payloads only. It does not encrypt all patient fields, the database file, or downloaded exports.
+- Use synthetic or de-identified data for demonstrations and testing.
+- See [SECURITY.md](SECURITY.md) for limitations and minimum safeguards.
 
 ---
 
-## 22. Supabase and data persistence
+## 22. PostgreSQL and data persistence
 
 ### Why Supabase
 The app defaults to SQLite (data wipes on every redeploy). With
@@ -544,7 +547,7 @@ Supabase configured, data persists across redeploys.
 1. **Back up after every session** (Backup & Restore -> Excel)
 2. **Open the app at least once a week** to keep Supabase active
 3. **Save backups to Google Drive**, not just your phone
-4. **Do not share the app URL publicly** - the app has no sign-in gate
+4. **Do not share the app URL publicly** unless authentication and hosting security have been reviewed
 
 ---
 
