@@ -73,3 +73,9 @@ def test_postgres_sql_adapter():
     assert "SERIAL PRIMARY KEY" in adapted
     assert "name=%s" in adapted
     assert adapt_sql(sql, use_postgres=False) == sql
+
+
+
+def test_login_supports_unicode_passwords():
+    assert valid_login("clinician", "পাসওয়ার্ড-পরীক্ষা",
+                       {"clinician": "পাসওয়ার্ড-পরীক্ষা"})
