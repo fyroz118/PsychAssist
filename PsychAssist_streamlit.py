@@ -93,12 +93,16 @@ USE_ENCRYPTION = bool(FERNET_KEY and HAS_FERNET)
 
 
 def _valid_login(username, password):
-    """Validate credentials supplied through Streamlit secrets."""
+    """Validate individual accounts, or a shared password if no users exist."""
     try:
+        has_individual_accounts = bool(USER_NAMES)
         expected = USER_NAMES.get(username) if username else None
     except Exception:
+        has_individual_accounts = False
         expected = None
-    if expected is not None:
+    if has_individual_accounts:
+        if expected is None:
+            return False
         expected = str(expected)
         return bool(expected) and hmac.compare_digest(str(password), expected)
     if APP_PASSWORD:
