@@ -1,3 +1,5 @@
+import PsychAssist_streamlit as app
+
 from PsychAssist_streamlit import (
     severity_grader, depressive_logic, mania_logic, psychosis_logic,
     delirium_logic, risk_assessment, phq9_severity, gad7_severity,
@@ -38,3 +40,26 @@ def test_scale_severities():
     assert phq9_severity(27) == "Severe"
     assert gad7_severity(4) == "Minimal"
     assert gad7_severity(20) == "Severe"
+
+
+def test_login_accepts_configured_individual_account(monkeypatch):
+    monkeypatch.setattr(app, "USER_NAMES", {"clinician_a": "long-test-password"})
+    monkeypatch.setattr(app, "APP_PASSWORD", None)
+    assert app._valid_login("clinician_a", "long-test-password")
+    assert not app._valid_login("clinician_a", "wrong-password")
+    assert not app._valid_login("unknown", "long-test-password")
+
+
+def test_login_accepts_shared_password_only_when_configured(monkeypatch):
+    monkeypatch.setattr(app, "USER_NAMES", {})
+    monkeypatch.setattr(app, "APP_PASSWORD", "clinic-test-password")
+    assert app._valid_login("", "clinic-test-password")
+    assert not app._valid_login("", "incorrect")
+
+
+def test_postgres_sql_adapter(monkeypatch):
+    monkeypatch.setattr(app, "USE_PG", True)
+    sql = "CREATE TABLE example (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT); SELECT * FROM example WHERE name=?"
+    adapted = app._adapt(sql)
+    assert "SERIAL PRIMARY KEY" in adapted
+    assert "name=%s" in adapted
