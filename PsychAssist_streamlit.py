@@ -61,6 +61,7 @@ from psychassist_logic import (
 )
 from psychassist_auth import valid_login as _check_credentials
 from psychassist_db import adapt_sql
+from psychassist_workflows import ensure_workflow_tables, render_workflow_page
 
 try:
     from fpdf import FPDF
@@ -265,6 +266,7 @@ def audit(action, table_name, row_id=None, detail=""):
 
 
 init_db()
+ensure_workflow_tables(db)
 
 
 symptom_categories = {
@@ -297,8 +299,7 @@ DRUG_INTERACTIONS = [
     ("SSRI", "Triptan", "Moderate", "Serotonin syndrome risk; monitor."),
     ("SSRI", "NSAID", "Moderate", "Increased GI bleeding; consider PPI."),
     ("SSRI", "Warfarin", "Severe", "Increased bleeding; monitor INR."),
-    ("SSRI", "Tramadol", "Moderate", "Seizure + serotonin syndrome risk."),
-    ("Lithium", "NSAID", "Severe", "Lithium toxicity - avoid or monitor levels."),
+    ("SSRI", "Tramadol", "Moderate", "Seizure + serotonin syndrome risk."),    ("Lithium", "NSAID", "Severe", "Lithium toxicity - avoid or monitor levels."),
     ("Lithium", "ACE-I/ARB", "Severe", "Lithium toxicity risk; monitor levels."),
     ("Lithium", "Thiazide", "Severe", "Lithium toxicity risk; monitor levels."),
     ("Valproate", "Lamotrigine", "Severe", "Stevens-Johnson risk; halve lamotrigine."),
@@ -597,8 +598,7 @@ SCALES = {
     "PHQ-2 (brief depression)": {
         "questions": [
             "Little interest or pleasure in doing things (0-3)?",
-            "Feeling down, depressed, or hopeless (0-3)?",
-        ],
+            "Feeling down, depressed, or hopeless (0-3)?",        ],
         "options": ["0", "1", "2", "3"],
         "interpret": lambda s: ("Negative" if s < 3 else "Positive screen - full PHQ-9 recommended"),
     },
@@ -897,8 +897,7 @@ def page_interactions():
             if hits:
                 for h in hits:
                     st.error(h[0] + " + " + h[1] + " (" + h[2] + "): " + h[3])
-            else:
-                st.success("No known interactions from the curated table (this does not rule out others).")
+            else:                st.success("No known interactions from the curated table (this does not rule out others).")
 
 
 def page_trends():
@@ -986,6 +985,9 @@ sidebar_context()
 
 pages = [
     "Register Patient",
+    "Psychiatric History", "Mental Status Examination", "Safety Planning",
+    "Medication Review", "Psychotherapy Sessions", "Appointments & Referrals",
+    "Service Analytics",
     "Assessment", "PHQ-9", "GAD-7", "ADHD", "More Scales",
     "Counselling & Notes", "Treatment Tracker", "Report", "Trends",
     "ICD Lookup", "Drug Interactions", "Chat",
@@ -1197,8 +1199,7 @@ if page == "More Scales":
     page_more_scales()
 if page == "ICD Lookup":
     page_icd()
-if page == "Drug Interactions":
-    page_interactions()
+if page == "Drug Interactions":    page_interactions()
 if page == "Trends":
     page_trends()
 if page == "Outcomes":
@@ -1566,6 +1567,10 @@ if page == "Export Data":
         c.close()
         st.subheader(t + " (" + str(len(df)) + " rows)")
         st.download_button("Download " + t + ".csv", df.to_csv(index=False).encode("utf-8"), file_name=t + "_" + str(date.today()) + ".csv", mime="text/csv", key="dl_" + t)
+
+
+if page in ["Psychiatric History", "Mental Status Examination", "Safety Planning", "Medication Review", "Psychotherapy Sessions", "Appointments & Referrals", "Service Analytics"]:
+    render_workflow_page(page, db, st, pd, date, datetime)
 
 
 st.markdown("<style>@media print {.stSidebar, header, .stDeployButton, .stButton, .stDownloadButton {display:none !important;}}</style>", unsafe_allow_html=True)
