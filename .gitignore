@@ -10,3 +10,9 @@ env/
 .DS_Store
 .idea/
 .vscode/
+# Local secrets, runtime data, and environment files
+.env
+.env.*
+!.env.example
+data/
+.streamlit/secrets.toml
