@@ -137,7 +137,7 @@ def render_epidemiology_page(st, pd):
         st.error("Could not read the file. Check its format and required spreadsheet support.")
         st.caption(str(exc))
         return
-    from psychassist_epidemiology import validate_dataset, build_summary
+    from psychassist_epidemiology import REQUIRED_COLUMNS, validate_dataset, build_summary
 
     clean, issues = validate_dataset(source)
     st.subheader("Data quality review")
@@ -151,6 +151,12 @@ def render_epidemiology_page(st, pd):
         return
     if clean["case_count"].isna().any() or (clean["case_count"] < 0).any():
         st.error("Resolve invalid case counts before analysis.")
+        return
+    if (clean["case_count"].dropna() % 1 != 0).any():
+        st.error("Case counts must be whole numbers. Resolve fractional counts before analysis.")
+        return
+    if any("duplicate grouping keys" in issue for issue in issues):
+        st.error("Duplicate grouping rows must be reconciled before aggregation to avoid double-counting.")
         return
     if clean[list(REQUIRED_COLUMNS)].isna().any().any() or clean[list(REQUIRED_COLUMNS)].apply(
         lambda col: col.astype("string").str.strip().eq("").any()
