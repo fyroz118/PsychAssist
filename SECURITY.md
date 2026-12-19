@@ -12,6 +12,10 @@ PsychAssist is an early-stage clinical software prototype. It is not approved or
 6. Establish a documented retention, deletion, incident-response, and backup-restoration process.
 7. Obtain legal advice on applicable Bangladesh privacy, health-data, professional, and software requirements.
 
+## Intended product and data boundaries
+
+PsychAssist is intended for authorised healthcare and public-health professionals and institutions, not patients. Clinical records and epidemiological datasets must remain separated. The epidemiology prototype accepts approved aggregate or appropriately de-identified files in memory; it does not make identifiable patient data safe merely by suppressing small counts.
+
 ## Current limitations
 
 - Authentication is optional for local development. A hosted deployment without authentication is unsafe for patient-identifiable data.
