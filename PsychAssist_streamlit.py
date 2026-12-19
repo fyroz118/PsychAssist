@@ -62,6 +62,7 @@ from psychassist_logic import (
 from psychassist_auth import valid_login as _check_credentials
 from psychassist_db import adapt_sql
 from psychassist_workflows import ensure_workflow_tables, render_workflow_page
+from psychassist_epidemiology import render_epidemiology_page
 
 try:
     from fpdf import FPDF
@@ -1531,22 +1532,7 @@ if page == "Follow-up":
 
 
 if page == "Epidemiology":
-    st.title("Epidemiology")
-    days = st.slider("Look-back window (days)", 7, 3650, 365)
-    since = str(date.today() - timedelta(days=days))
-    c = db()
-    df = pd.read_sql_query("SELECT syndrome, severity, risk_level, age, sex FROM assessments WHERE deleted_at IS NULL AND timestamp >= ?", c._raw, params=(since,))
-    c.close()
-    if df.empty:
-        st.info("No data in that window.")
-    else:
-        c1, c2 = st.columns(2)
-        with c1:
-            st.subheader("By syndrome"); st.bar_chart(df["syndrome"].value_counts())
-            st.subheader("By severity"); st.bar_chart(df["severity"].value_counts())
-        with c2:
-            st.subheader("By risk"); st.bar_chart(df["risk_level"].value_counts())
-            st.subheader("By sex"); st.bar_chart(df["sex"].value_counts())
+    render_epidemiology_page(st, pd)
 
 
 if page == "Export Data":
