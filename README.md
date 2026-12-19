@@ -1,6 +1,6 @@
-# PsychAssist — Mental Health Clinical Workflow Prototype
+# PsychAssist — Mental Health Clinical & Epidemiological Information System
 
-PsychAssist is an early-stage Streamlit prototype for psychiatric assessment, structured clinical documentation, screening-scale scoring, treatment monitoring, psychotherapy records, follow-up and service workflow summaries.
+PsychAssist is an early-stage, professional-only B2B Streamlit prototype for psychiatrists, doctors, clinical psychologists, epidemiologists, public-health professionals and mental-health institutions. Its two intended pillars are specialty clinical workflows and institution-approved mental-health epidemiology. It is not a patient-facing application.
 
 **Clinical safety:** PsychAssist is not a validated diagnostic instrument, production clinical information system, or approved medical device. Its outputs are decision-support and documentation aids only. A qualified clinician must independently assess and verify all findings. Do not use its scores as the sole basis for diagnosis, triage, prescribing, admission or emergency decisions.
 
@@ -57,6 +57,14 @@ pytest -q
 - `COMMERCIAL_READINESS.md` — product and commercial-readiness roadmap
 - `USER_GUIDE.md` — user workflow guide
 - `setup.md` — local and hosted setup instructions
+
+## Intended users and data boundaries
+
+- Intended users: healthcare professionals, clinical psychologists, epidemiologists, public-health teams and institutional administrators with authorised roles.
+- No patient-facing portal, consumer counselling workflow or direct-to-consumer service is part of the product scope.
+- Clinical workflows may contain identifiable records and require strict role/patient access controls before real-patient use.
+- The epidemiology workspace accepts approved aggregate or appropriately de-identified datasets in memory; it does not automatically extract identifiable clinical records. Small-cell suppression is a display safeguard, not proof of anonymity.
+- Incidence/prevalence claims require valid case definitions, observation periods and appropriate denominators.
 
 ## Current limitations
 
