@@ -9,5 +9,5 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -r requirements.txt pytest
-      - run: python -m py_compile PsychAssist_streamlit.py psychassist_workflows.py
+      - run: python -m py_compile PsychAssist_streamlit.py psychassist_workflows.py psychassist_epidemiology.py
       - run: PYTHONPATH=. pytest -q
