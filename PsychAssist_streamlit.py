@@ -957,7 +957,7 @@ pages = [
     "Psychiatric History", "Mental Status Examination", "Safety Planning",
     "Medication Review", "Psychotherapy Sessions", "Appointments & Referrals",
     "Service Analytics",
-    "Assessment", "PHQ-9", "GAD-7", "ADHD", "More Scales",
+    "Assessment", "Diagnosis from Symptoms", "PHQ-9", "GAD-7", "ADHD", "More Scales",
     "Counselling & Notes", "Treatment Tracker", "Report", "Trends",
     "ICD Lookup", "Drug Interactions", "Chat",
     "History", "Patient Database", "Follow-up",
@@ -1014,6 +1014,129 @@ if page == "Register Patient":
     else:
         st.info("No patients yet.")
 
+
+if page == "Diagnosis from Symptoms":
+    st.title("Diagnosis from Symptoms")
+    st.caption("Symptom-based clinical decision support. Outputs are possible patterns for clinician review, not diagnoses or validated probabilities.")
+    st.warning("Do not use this page as a substitute for a full psychiatric assessment, medical examination, collateral history, validated diagnostic criteria, or urgent clinical care.")
+
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        dx_name = st.text_input("Patient label (optional)", value=st.session_state.get("patient_name", ""), key="dx_patient")
+        dx_age = st.number_input("Age (optional)", min_value=0, max_value=120, value=0, key="dx_age")
+        dx_sex = st.selectbox("Sex (optional)", ["Not recorded", "Male", "Female", "Other"], key="dx_sex")
+    with c2:
+        dx_duration = st.selectbox("Symptom duration", ["Hours", "Days", "Weeks", "Months", "Years"], key="dx_duration")
+        dx_onset = st.selectbox("Onset", ["Sudden", "Gradual"], key="dx_onset")
+        dx_pattern = st.selectbox("Course", ["Not specified", "Episodic", "Chronic", "Fluctuating"], key="dx_pattern")
+    with c3:
+        dx_speech = st.selectbox("Speech", ["Normal", "Pressured", "Slow", "Disorganized"], key="dx_speech")
+        dx_affect = st.selectbox("Affect", ["Normal", "Flat", "Depressed", "Labile"], key="dx_affect")
+        dx_thought = st.selectbox("Thought process", ["Normal", "Tangential", "Disorganized", "Flight of ideas"], key="dx_thought")
+        dx_insight = st.selectbox("Insight", ["Good", "Partial", "Poor"], key="dx_insight")
+        dx_judgment = st.selectbox("Judgment", ["Good", "Fair", "Poor", "Impaired"], key="dx_judgment")
+
+    dx_selected = []
+    st.subheader("Select observed or reported symptoms")
+    for cat, items in symptom_categories.items():
+        with st.expander(cat, expanded=cat in ["Mood Symptoms", "Mania Symptoms", "Psychotic Symptoms", "Cognitive Symptoms"]):
+            cols = st.columns(2)
+            for i, item in enumerate(items):
+                with cols[i % 2]:
+                    if st.checkbox(item, key="dx_symptom_" + item):
+                        dx_selected.append(item)
+
+    c1, c2 = st.columns(2)
+    with c1:
+        dx_substance = st.multiselect("Relevant substance use / withdrawal", ["Alcohol", "Cannabis", "Stimulants", "Opioids", "Sedatives", "Other substances", "Withdrawal"], key="dx_substance")
+        dx_impairment = st.multiselect("Functional impairment", ["Occupational", "Social", "Self-care", "Education", "Family"], key="dx_impairment")
+    with c2:
+        st.markdown("**Medical / neurological warning features**")
+        dx_neuro = st.multiselect("Select present findings", ["Head injury", "Fluctuating cognition", "Focal deficit", "Seizure disorder", "Fever / systemic illness", "New medication or substance exposure"], key="dx_neuro")
+        dx_suicide = st.checkbox("Active suicidal plan", key="dx_suicide")
+        dx_command = st.checkbox("Command hallucinations", key="dx_command")
+        dx_violence = st.checkbox("Violent behaviour / imminent threat", key="dx_violence")
+        dx_means = st.checkbox("Access to means for self-harm", key="dx_means")
+
+    if st.button("Generate symptom-based differential", type="primary", key="dx_generate"):
+        if not dx_selected:
+            st.error("Select at least one symptom before generating the differential.")
+        else:
+            dx_scores = {
+                "Depressive symptom pattern": depressive_logic(dx_selected, dx_duration, dx_affect),
+                "Manic symptom pattern": mania_logic(dx_selected, dx_duration, dx_speech, dx_thought),
+                "Psychosis symptom pattern": psychosis_logic(dx_selected, dx_duration, dx_speech, dx_thought),
+                "Acute confusional / delirium pattern": delirium_logic(dx_selected, dx_duration, dx_onset, "Fluctuating cognition" in dx_neuro),
+            }
+            dx_formal = [
+                d for d in (
+                    diagnose_mdd(dx_selected, dx_duration, " ".join(dx_impairment) or "None reported"),
+                    diagnose_mania(dx_selected, dx_duration),
+                    diagnose_schizophrenia(dx_selected, dx_duration),
+                    diagnose_delirium(dx_selected, dx_duration, "Fluctuating cognition" in dx_neuro),
+                ) if d
+            ]
+            dx_org_level, dx_org_score = organic_psychosis_detector(
+                dx_selected, dx_onset, "Fluctuating cognition" in dx_neuro,
+                "Seizure disorder" in dx_neuro, "Focal deficit" in dx_neuro,
+                "Head injury" in dx_neuro
+            )
+            dx_risk, dx_risk_advice, dx_risk_score = risk_assessment(
+                dx_selected, dx_suicide, dx_command, dx_violence, dx_means
+            )
+            dx_mse = generate_mse(dx_speech, dx_affect, dx_thought, dx_insight, dx_judgment)
+            dx_ranked = sorted(dx_scores.items(), key=lambda x: x[1], reverse=True)
+            dx_report = [
+                "PSYCHASSIST — SYMPTOM-BASED DIFFERENTIAL",
+                "Decision support only; not a diagnosis.",
+                "Patient label: " + (dx_name.strip() or "Not provided"),
+                "Age / sex: " + (str(dx_age) if dx_age else "Not provided") + " / " + dx_sex,
+                "Duration / onset / course: " + dx_duration + " / " + dx_onset + " / " + dx_pattern,
+                "",
+                "Selected symptoms: " + ", ".join(dx_selected),
+                "Substance context: " + (", ".join(dx_substance) or "Not recorded"),
+                "Functional impairment: " + (", ".join(dx_impairment) or "Not recorded"),
+                "",
+                "POSSIBLE SYNDROME PATTERNS (heuristic scores; not probabilities):"
+            ]
+            dx_report += [name + ": " + str(score) for name, score in dx_ranked]
+            dx_report += ["", "POTENTIAL PATTERNS REQUIRING CLINICIAN REVIEW:"]
+            dx_report += [d["diagnosis"] + " — " + d["limitations"] for d in dx_formal] or ["No rule-based pattern met the limited screening conditions. This does not exclude a disorder."]
+            dx_report += [
+                "", "MEDICAL / ORGANIC CONCERN: " + dx_org_level + " (" + str(dx_org_score) + "/25)",
+                "SAFETY FLAG: " + dx_risk,
+                dx_risk_advice,
+                "", "MENTAL STATUS SUMMARY: " + dx_mse,
+                "", "LIMITATIONS:",
+                "- Rules are simplified, unvalidated symptom heuristics; scores are not probabilities or diagnostic criteria.",
+                "- Duration, severity, impairment, exclusions, differential diagnoses, collateral history and examination require clinician assessment.",
+                "- Consider medical, neurological, medication-related and substance-induced causes.",
+                "- A negative result does not rule out illness or risk. Follow local emergency pathways when indicated.",
+                "- This page does not save a patient record; download the report if you need a working copy."
+            ]
+            dx_text = "\n".join(dx_report)
+            st.session_state["dx_current_report"] = dx_text
+            st.session_state["dx_current_ranked"] = dx_ranked
+            st.session_state["dx_current_formal"] = dx_formal
+            st.session_state["dx_current_org"] = dx_org_level
+            st.session_state["dx_current_risk"] = dx_risk
+
+    if st.session_state.get("dx_current_report"):
+        st.divider()
+        st.subheader("Differential-support result")
+        st.caption("Heuristic scores are not probabilities and should not be interpreted as diagnostic confidence.")
+        for label, score in st.session_state.get("dx_current_ranked", []):
+            st.write("**" + label + "** — " + str(score))
+        if st.session_state.get("dx_current_formal"):
+            st.markdown("**Potential patterns for clinician review**")
+            for item in st.session_state["dx_current_formal"]:
+                st.warning(item["diagnosis"] + ": " + item["limitations"])
+        else:
+            st.info("No rule-based pattern met the limited screening conditions. This does not rule out a psychiatric or medical condition.")
+        st.write("**Medical / organic concern:**", st.session_state.get("dx_current_org"))
+        st.write("**Safety flag:**", st.session_state.get("dx_current_risk"))
+        st.code(st.session_state["dx_current_report"], language="text")
+        st.download_button("Download differential report (.txt)", st.session_state["dx_current_report"], file_name="psychassist_symptom_differential.txt", mime="text/plain", key="dx_download")
 
 if page == "Assessment":
     st.title("Clinical Assessment")
