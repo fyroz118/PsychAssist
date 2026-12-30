@@ -21,6 +21,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PsychAssistApp() {
     val nav = rememberNavController()
