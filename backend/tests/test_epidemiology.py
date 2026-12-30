@@ -30,7 +30,8 @@ def test_duplicate_strata_are_flagged():
 
 def test_summary_calculates_crude_rate():
     result=summarize(sample(), suppression_threshold=5)
-    assert result["summary"][0]["crude_rate_per_100000"] == pytest.approx(120.0)
+    dhaka = next(row for row in result["summary"] if row["geography"] == "Dhaka")
+    assert dhaka["crude_rate_per_100000"] == pytest.approx(120.0)
 
 def test_small_cells_are_suppressed():
     result=summarize(sample(), suppression_threshold=8)
