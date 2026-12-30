@@ -78,3 +78,14 @@ pytest -q
 ## Licence and third-party rights
 
 No open-source licence is currently granted for this repository. All rights in original project materials are reserved by their respective owners, subject to third-party software, instrument, content and data rights. Contact the repository owner for commercial licensing discussions. This notice does not claim ownership of third-party materials.
+
+
+## Personal psychiatry reference release
+
+The personal-use branch adds a separate reference database for adult psychiatry. It currently contains 26 generic psychotropic medicine entries, 10 high-level treatment pathways and 9 guideline/policy references. Content is stored in a dedicated SQLite file (`psychassist_reference.sqlite3`) and seeded/versioned from repository data on app startup. It is separate from the patient/workflow database.
+
+This is an initial curated index, not a complete or continuously updated formulary. Exact dosing, titration schedules, Bangladesh registration/brand status, price/availability and local product-specific prescribing details are intentionally not presented until verified against current DGDA-approved product information and a local formulary. Paediatric, perinatal, geriatric and specialist emergency protocols are not covered in this initial release. Verify live source documents before clinical use.
+
+## Android package
+
+The `android/` project is a native Android WebView shell for the hosted Streamlit application. GitHub Actions builds a debug APK and publishes it as a workflow artifact. The APK requires internet access and a hosted Streamlit deployment configured to use this branch; it is not a fully offline native rewrite. Do not put database credentials, API keys or signing secrets in source code. A release-signed APK requires a private signing key stored as GitHub Actions secrets.
