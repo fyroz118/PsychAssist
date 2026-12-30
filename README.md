@@ -1,174 +1,80 @@
-# PsychAssist Web
+# PsychAssist — Mental Health Clinical & Epidemiological Information System
 
-Clinical decision-support tool for structured psychiatric assessment.
+PsychAssist is an early-stage, professional-only B2B Streamlit prototype for psychiatrists, doctors, clinical psychologists, epidemiologists, public-health professionals and mental-health institutions. Its two intended pillars are specialty clinical workflows and institution-approved mental-health epidemiology. It is not a patient-facing application.
 
-**This is NOT a medical device and does NOT provide diagnoses.**  
-All outputs must be verified by a qualified clinician.
+**Clinical safety:** PsychAssist is not a validated diagnostic instrument, production clinical information system, or approved medical device. Its outputs are decision-support and documentation aids only. A qualified clinician must independently assess and verify all findings. Do not use its scores as the sole basis for diagnosis, triage, prescribing, admission or emergency decisions.
 
 ## Features
-- Full clinical assessment with syndrome scoring
-- Formal diagnostic criteria checks (MDD, Mania, Schizophrenia, Delirium)
-- Organic psychosis screen & mixed features
-- Risk stratification with emergency alerts
-- PHQ-9 and GAD-7 scoring
-- Treatment tracker
-- Simple clinical chatbot
-- Local history & report download
+
+- Structured psychiatric assessment and report generation
+- Psychiatric history: presenting complaint, HPI, past psychiatric, medical, family, developmental, personal/social, premorbid and substance-use history
+- Structured mental status examination (MSE)
+- PHQ-9, GAD-7, ADHD and additional screening-scale pages
+- Safety-plan documentation: warning signs, coping, supports, means-safety steps and escalation plan
+- Treatment tracker plus medication response, adherence, adverse-effect and physical/metabolic monitoring reviews
+- Psychotherapy session summaries, goals, interventions, progress and between-session tasks
+- Appointment scheduling, referrals and multidisciplinary handover records
+- Patient history, audit log, trends, follow-up and aggregate service analytics
+- PDF, CSV and Excel export; local SQLite backup and restore
+- Existing optional PostgreSQL/Supabase database connection is retained
+
+## Status and deployment safety
+
+This is a prototype, not a production-ready clinical product. Local development should use synthetic or de-identified data only.
+
+The new workflow tables are additive and are created in the database already configured by the application. No new database credentials or connection settings are required. Existing Supabase/PostgreSQL connection configuration has not been changed.
+
+For every hosted deployment, set `[app] require_auth = true` and configure individual `[auth.users]` credentials in Streamlit secrets. Never commit real secrets or use a publicly accessible unauthenticated deployment with identifiable patient data.
+
+**Important limitations remain:** authentication does not provide clinician-level or patient-level data isolation; the app does not yet have full role-based access controls; the optional Fernet feature encrypts handwritten-note payloads only, not every patient field, database backups or exports. Team handovers and psychotherapy summaries are therefore not appropriate for real patient records in this prototype. Do not enter identifiable patient information until privacy, security, legal and clinical reviews are completed.
+
+The safety-plan screen is a documentation aid, not an emergency response service. Imminent danger requires immediate in-person assessment and local emergency procedures. Clinical templates, monitoring prompts, screening instruments and medication-related content require qualified review and rights/licensing checks.
+
+See [SECURITY.md](SECURITY.md), [COMMERCIAL_READINESS.md](COMMERCIAL_READINESS.md), and [setup.md](setup.md) before any pilot or commercial use.
 
 ## Run locally
+
 ```bash
 pip install -r requirements.txt
 streamlit run PsychAssist_streamlit.py
-
-
-
-Updates:
-
-```markdown
-
-## Changelog — Recent Updates
-
-### v5.0 — Full Feature Bundle
-
-Large update bundling 30+ new features. The app runs out-of-the-box with
-SQLite and no authentication; optional features activate automatically when
-the corresponding secrets are added.
-
-**New pages**
-- Treatment Tracker — start / update / stop medications per patient,
-  adherence and side-effect log, full history.
-- More Scales — C-SSRS, AUDIT-C, DAST-10, MDQ, PCL-5, YMRS, MMSE
-  (short, single-page versions with interpretation).
-- ICD-11 / DSM-5-TR Lookup — code, criteria summary and common
-  differentials for 10 major diagnoses.
-- Drug Interactions — curated reference table plus a per-patient check
-  against currently active medications.
-- Trends — risk timeline and PHQ-9 / GAD-7 line charts per patient.
-- Outcomes — service-level dashboard (symptoms improved, adherence,
-  global impression, percentage improved).
-- Audit Log — every database write is logged with user and timestamp.
-- Backup & Restore — download an Excel backup of all tables, download
-  the raw SQLite file, or upload a previous DB to restore.
-
-**Enhanced existing pages**
-- Assessment — unchanged clinically; every write now records the current
-  user and an audit entry.
-- Counselling & Notes — multi-colour pen (8 presets + custom colour
-  picker), eraser tool with adjustable size, full-screen drawing mode,
-  undo / snapshot history, SVG download, "load previous note as
-  background" for re-editing, and inline voice dictation (browser Web
-  Speech API).
-- Report — added one-click PDF export (fpdf2); past reports remain
-  browseable.
-- History — free-text search and 25-row pagination.
-- Patient Database — search by name, per-patient assessments and
-  treatment list.
-- Epidemiology — date-range window filter.
-
-**New cross-cutting features**
-- Sidebar global patient selector with auto-fill across all forms.
-- Sidebar badges: overdue follow-ups and open high-risk count.
-- Dark-mode toggle.
-- Soft delete on every table (`deleted_at` column); all queries filter it.
-- Excel multi-sheet export of all tables.
-- Print CSS for clean Ctrl+P output.
-
-**Optional features (activate via `.streamlit/secrets.toml`)**
-- Fernet encryption of handwritten notes at rest.
-- PostgreSQL / Supabase backend (SQLite used if absent).
-
-**Project hygiene**
-- `requirements.txt` extended with `fpdf2`, `openpyxl`,
-  `cryptography`, `psycopg2-binary`.
-- `.streamlit/secrets.toml.example` template.
-- `Dockerfile` and `docker-compose.yml`.
-- `tests/test_scoring.py` — pytest suite for scoring functions.
-- `.github/workflows/ci.yml` — syntax check and tests on every push.
-- `.pre-commit-config.yaml` — black + ruff.
-- `SETUP.md` — encryption, Postgres, CI, and pre-commit setup.
-
----
-
-### v4.4 — Full-screen button fix
-
-- Fixed `StreamlitWidgetAlreadyInstantiatedError` when toggling
-  full-screen. The state change moved into an `on_click` callback so it
-  runs before Streamlit re-creates the widget.
-
----
-
-### v4.3 — Enhanced handwriting canvas
-
-- Multi-colour pen: 8 preset colours plus a custom colour picker.
-- Eraser tool with adjustable size.
-- Full-screen drawing mode (hides sidebar and header, expands canvas to
-  1600×900).
-- True clear-canvas (implemented via widget-key bump).
-- Empty-canvas detection before saving — no more false "saved" messages.
-
----
-
-### v4.2 — IndentationError fix and cleanup
-
-- Removed the top module docstring and converted all multi-line SQL to
-  single-line concatenated strings to eliminate paste-induced
-  `IndentationError`.
-- Replaced non-ASCII box characters in the report text with plain ASCII.
-
----
-
-### v4.1 — `st.canvas` fix
-
-- Streamlit has no built-in canvas widget. `st.canvas(...)` raised
-  `AttributeError`. Replaced with
-  [`streamlit-drawable-canvas`](https://github.com/andfanilo/streamlit-drawable-canvas).
-- Handwritten notes are now stored as base64 PNG data URLs in SQLite.
-- Fixed swapped column indices when displaying saved counselling notes.
-- Fixed `NameError: name 'conn' is not defined` on the Assessment and
-  ADHD pages.
-- Fixed ADHD `INSERT` column names.
-- Fixed placeholder count in the Assessment `INSERT` (31 columns,
-  previously 30 placeholders).
-
----
-
-### Dependency additions
-
-The following packages were added to `requirements.txt` across these
-updates:
-
 ```
 
-streamlit>=1.32
-streamlit-drawable-canvas>=0.9.3
-pillow>=10.0.0
-pandas>=2.0.0
-numpy>=1.24
-fpdf2>=2.7.0
-openpyxl>=3.1.0
-cryptography>=42.0.0
-psycopg2-binary>=2.9.9
+## Tests
 
+```bash
+pip install -r requirements.txt pytest
+python -m py_compile PsychAssist_streamlit.py psychassist_workflows.py
+pytest -q
 ```
 
----
+## Repository structure
 
-### Known limitations
+- `PsychAssist_streamlit.py` — main Streamlit application
+- `psychassist_workflows.py` — additional specialty clinical workflow screens and additive table setup
+- `tests/` — automated tests
+- `.streamlit/secrets.toml.example` — configuration template; never put real credentials here
+- `SECURITY.md` — current security limitations and minimum safeguards
+- `COMMERCIAL_READINESS.md` — product and commercial-readiness roadmap
+- `USER_GUIDE.md` — user workflow guide
+- `setup.md` — local and hosted setup instructions
 
-- Data stored in SQLite inside the Streamlit container is lost on every
-  redeploy or reboot. For persistent storage, configure the
-  `[database] url` secret (Postgres / Supabase).
-- No sign-in gate is enabled. Anyone with the app URL can access it; do not enter identifiable patient information on a publicly hosted instance.
-- The drug interaction table is curated and non-exhaustive; it does not
-  replace a full interaction database.
-- Undo on the handwriting canvas is snapshot-based, not per-stroke.
+## Intended users and data boundaries
 
----
+- Intended users: healthcare professionals, clinical psychologists, epidemiologists, public-health teams and institutional administrators with authorised roles.
+- No patient-facing portal, consumer counselling workflow or direct-to-consumer service is part of the product scope.
+- Clinical workflows may contain identifiable records and require strict role/patient access controls before real-patient use.
+- The epidemiology workspace accepts approved aggregate or appropriately de-identified datasets in memory; it does not automatically extract identifiable clinical records. Small-cell suppression is a display safeguard, not proof of anonymity.
+- Incidence/prevalence claims require valid case definitions, observation periods and appropriate denominators.
 
-### Disclaimer
+## Current limitations
 
-This tool is clinical decision support only. It is not a diagnosis and
-does not replace clinical judgement. Do not use it as the sole basis for
-any clinical decision.
+- No complete clinician-level or patient-level access isolation or role-based access-control system.
+- Handwritten-note encryption does not encrypt all patient records, workflow tables, database files or exports.
+- PostgreSQL/Supabase integration requires live integration testing and migration validation before production use.
+- Local SQLite data can be lost if the host's filesystem is ephemeral or the app is redeployed.
+- Clinical rules, medication references and screening-scale implementations require qualified review and rights/licensing checks.
+- No independent security assessment, privacy impact assessment, regulatory review or clinical validation is claimed.
 
-```
+## Licence and third-party rights
+
+No open-source licence is currently granted for this repository. All rights in original project materials are reserved by their respective owners, subject to third-party software, instrument, content and data rights. Contact the repository owner for commercial licensing discussions. This notice does not claim ownership of third-party materials.

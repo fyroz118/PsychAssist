@@ -31,7 +31,7 @@ Not a diagnosis. Not a substitute for clinical judgement.
 18. Audit Log
 19. Backup & Restore
 20. Export Data
-21. Security and passwords
+21. Access, authentication and data safety
 22. Supabase and data persistence
 23. Data safety reminders
 24. Troubleshooting
@@ -52,16 +52,16 @@ A single-user Streamlit app for mental health assessment and practice. It lets y
 - View patient trends, service outcomes, and an audit log
 - Back up and restore your data
 
-All data is stored in Supabase (cloud Postgres). Nothing leaves the app
-except what you explicitly download.
+Data is stored in local SQLite by default, or in PostgreSQL if configured. Exports and downloads leave the application when you download them. Do not assume all patient data is encrypted.
 
 ---
 
 ## 2. Getting started
 
 ### Open the app
-1. Open your app URL in any browser.
-2. No sign-in is required.
+1. For local development without authentication, run the app locally.
+2. For a hosted deployment, configure authentication in Streamlit secrets before sharing the URL.
+3. Open your app URL. If authentication is enabled, sign in with your configured account.
 
 ### First-time setup
 1. Open **Register Patient** (first item in the sidebar).
@@ -506,16 +506,19 @@ View the last 500 entries on the Audit Log page.
 
 ---
 
-## 21. Access and data safety
+## 21. Access, authentication and data safety
 
-- The sign-in feature has been removed. Anyone with the app URL can access it.
-- Do not deploy this version publicly with identifiable patient information.
-- Use synthetic or de-identified data for testing and demonstrations.
-- Every write is logged under the local user label "guest".
+- Local development defaults to no sign-in.
+- For every hosted deployment, set `[app] require_auth = true` in Streamlit secrets and configure credentials under `[auth.users]`.
+- Prefer individual accounts over a shared password.
+- Do not deploy publicly with identifiable patient data until authentication, database access, backups, encryption, and privacy controls have been independently reviewed.
+- The optional Fernet feature encrypts handwritten-note payloads only. It does not encrypt all patient fields, the database file, or downloaded exports.
+- Use synthetic or de-identified data for demonstrations and testing.
+- See [SECURITY.md](SECURITY.md) for limitations and minimum safeguards.
 
 ---
 
-## 22. Supabase and data persistence
+## 22. PostgreSQL and data persistence
 
 ### Why Supabase
 The app defaults to SQLite (data wipes on every redeploy). With
@@ -544,7 +547,7 @@ Supabase configured, data persists across redeploys.
 1. **Back up after every session** (Backup & Restore -> Excel)
 2. **Open the app at least once a week** to keep Supabase active
 3. **Save backups to Google Drive**, not just your phone
-4. **Do not share the app URL publicly** - the app has no sign-in gate
+4. **Do not share the app URL publicly** unless authentication and hosting security have been reviewed
 
 ---
 

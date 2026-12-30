@@ -15,7 +15,7 @@
 # v5.0
 #   * Treatment tracker, multi-step undo, PDF export, ICD lookup,
 #     drug interactions, trends, outcomes, audit log, backup/restore,
-#     Postgres/Supabase support, auth gate, encryption, dark mode,
+#     Postgres/Supabase support, optional auth, note encryption, dark mode,
 #     sidebar badges, global patient selector, voice dictation.
 #
 # v4.x
@@ -39,6 +39,32 @@ import streamlit as st
 import streamlit.components.v1 as components
 from PIL import Image
 from streamlit_drawable_canvas import st_canvas
+
+from psychassist_logic import (
+    has_s,
+    severity_grader,
+    depressive_logic,
+    mania_logic,
+    psychosis_logic,
+    delirium_logic,
+    diagnose_mdd,
+    diagnose_mania,
+    diagnose_schizophrenia,
+    diagnose_delirium,
+    organic_psychosis_detector,
+    risk_assessment,
+    mixed_features_detector,
+    generate_mse,
+    generate_ai_insights,
+    phq9_severity,
+    gad7_severity,
+)
+from psychassist_auth import valid_login as _check_credentials
+from psychassist_db import adapt_sql
+from psychassist_workflows import ensure_workflow_tables, render_workflow_page
+from psychassist_epidemiology import render_epidemiology_page
+from psychassist_native_reference import render_reference_page
+from psychassist_native_reference_data import DRUGS as NATIVE_DRUGS, PROTOCOLS as NATIVE_PROTOCOLS, GUIDELINES as NATIVE_GUIDELINES
 
 try:
     from fpdf import FPDF
@@ -81,10 +107,60 @@ def _secret(*path, default=None):
 
 DB_URL = _secret("database", "url", default=None)
 FERNET_KEY = _secret("encryption", "key", default=None)
-USE_AUTH = False
+APP_PASSWORD = _secret("auth", "password", default=None)
+USER_NAMES = _secret("auth", "users", default={}) or {}
+REQUIRE_AUTH = bool(_secret("app", "require_auth", default=False))
+USE_AUTH = bool(REQUIRE_AUTH or APP_PASSWORD or USER_NAMES)
 USE_PG = bool(DB_URL)
 USE_ENCRYPTION = bool(FERNET_KEY and HAS_FERNET)
 
+
+
+
+def _valid_login(username, password):
+    return _check_credentials(username, password, USER_NAMES, APP_PASSWORD)
+
+
+def check_auth():
+    """Optional login gate; enable it for every hosted deployment."""
+    if not USE_AUTH:
+        st.session_state.user = "guest"
+        return True
+
+    if st.session_state.get("authed"):
+        last_seen = st.session_state.get("last_seen", time.time())
+        if time.time() - last_seen > SESSION_TIMEOUT_MIN * 60:
+            st.session_state.pop("authed", None)
+            st.session_state.pop("user", None)
+            st.warning("Session expired. Sign in again.")
+        else:
+            st.session_state.last_seen = time.time()
+            return True
+
+    if REQUIRE_AUTH and not APP_PASSWORD and not USER_NAMES:
+        st.error("Authentication is required but no credentials are configured.")
+        st.info("Configure [auth] password or [auth.users] in Streamlit secrets.")
+        st.stop()
+
+    st.title("PsychAssist — Sign in")
+    st.caption("Clinical decision support only. Not a diagnosis.")
+    with st.form("psychassist_login"):
+        username = st.text_input("Username") if USER_NAMES else ""
+        password = st.text_input("Password", type="password")
+        submitted = st.form_submit_button("Sign in")
+    if submitted:
+        if _valid_login(username, password):
+            st.session_state.authed = True
+            st.session_state.user = username or "clinician"
+            st.session_state.last_seen = time.time()
+            st.rerun()
+        st.error("Invalid credentials.")
+    return False
+
+
+def enforce_authentication():
+    if not check_auth():
+        st.stop()
 
 def _fernet():
     if not USE_ENCRYPTION:
@@ -116,16 +192,19 @@ def dec(text):
 
 
 def _adapt(sql):
-    return sql.replace("?", "%s") if USE_PG else sql
+    return adapt_sql(sql, USE_PG)
 
 
 def get_conn():
     if USE_PG:
         try:
             import psycopg2
-            return psycopg2.connect(DB_URL)
-        except Exception:
-            pass
+            return psycopg2.connect(DB_URL, connect_timeout=10, sslmode="require")
+        except Exception as exc:
+            raise RuntimeError(
+                "The configured PostgreSQL database is unavailable. "
+                "PsychAssist stopped rather than switching to a different database."
+            ) from exc
     return sqlite3.connect(DB_PATH, check_same_thread=False)
 
 
@@ -190,6 +269,7 @@ def audit(action, table_name, row_id=None, detail=""):
 
 
 init_db()
+ensure_workflow_tables(db)
 
 
 symptom_categories = {
@@ -222,8 +302,7 @@ DRUG_INTERACTIONS = [
     ("SSRI", "Triptan", "Moderate", "Serotonin syndrome risk; monitor."),
     ("SSRI", "NSAID", "Moderate", "Increased GI bleeding; consider PPI."),
     ("SSRI", "Warfarin", "Severe", "Increased bleeding; monitor INR."),
-    ("SSRI", "Tramadol", "Moderate", "Seizure + serotonin syndrome risk."),
-    ("Lithium", "NSAID", "Severe", "Lithium toxicity - avoid or monitor levels."),
+    ("SSRI", "Tramadol", "Moderate", "Seizure + serotonin syndrome risk."),    ("Lithium", "NSAID", "Severe", "Lithium toxicity - avoid or monitor levels."),
     ("Lithium", "ACE-I/ARB", "Severe", "Lithium toxicity risk; monitor levels."),
     ("Lithium", "Thiazide", "Severe", "Lithium toxicity risk; monitor levels."),
     ("Valproate", "Lamotrigine", "Severe", "Stevens-Johnson risk; halve lamotrigine."),
@@ -240,47 +319,7 @@ DRUG_INTERACTIONS = [
     ("Lamotrigine", "OCP", "Moderate", "OCP reduces lamotrigine levels."),
 ]
 
-medication_database = {
-    "Major Depressive Disorder": {
-        "first_line": [
-            {"name": "Sertraline", "class": "SSRI", "starting_dose": "50mg", "max_dose": "200mg", "side_effects": "Nausea, headache, insomnia, sexual dysfunction", "contraindications": "MAOIs within 14 days"},
-            {"name": "Escitalopram", "class": "SSRI", "starting_dose": "10mg", "max_dose": "20mg", "side_effects": "Nausea, fatigue, insomnia", "contraindications": "MAOIs, pimozide"},
-            {"name": "Fluoxetine", "class": "SSRI", "starting_dose": "20mg", "max_dose": "80mg", "side_effects": "Nervousness, anxiety, insomnia", "contraindications": "MAOIs, thioridazine"},
-        ],
-        "second_line": [
-            {"name": "Bupropion", "class": "NDRI", "starting_dose": "150mg", "max_dose": "300mg", "side_effects": "Agitation, dry mouth, insomnia", "contraindications": "Seizure disorder, eating disorders"},
-        ],
-        "augmentation": [
-            {"name": "Aripiprazole", "class": "Atypical Antipsychotic", "starting_dose": "2-5mg", "max_dose": "15mg", "side_effects": "Akathisia, weight gain", "contraindications": "Hypersensitivity"},
-        ],
-    },
-    "Bipolar I Disorder - Manic Episode": {
-        "first_line": [
-            {"name": "Lithium", "class": "Mood Stabilizer", "starting_dose": "300mg", "max_dose": "1800mg", "side_effects": "Tremor, polydipsia, polyuria", "contraindications": "Severe renal disease"},
-            {"name": "Valproate", "class": "Anticonvulsant", "starting_dose": "250mg", "max_dose": "60mg/kg", "side_effects": "Sedation, tremor, weight gain", "contraindications": "Hepatic disease, pregnancy"},
-        ],
-        "second_line": [
-            {"name": "Olanzapine", "class": "Atypical Antipsychotic", "starting_dose": "10mg", "max_dose": "20mg", "side_effects": "Weight gain, metabolic syndrome", "contraindications": "Dementia-related psychosis"},
-        ],
-    },
-    "Schizophrenia Spectrum Disorder": {
-        "first_line": [
-            {"name": "Risperidone", "class": "Atypical Antipsychotic", "starting_dose": "2mg", "max_dose": "8mg", "side_effects": "EPS, weight gain", "contraindications": "Hypersensitivity"},
-            {"name": "Aripiprazole", "class": "Atypical Antipsychotic", "starting_dose": "10mg", "max_dose": "30mg", "side_effects": "Akathisia, insomnia", "contraindications": "Hypersensitivity"},
-        ],
-    },
-    "Delirium": {
-        "first_line": [
-            {"name": "Haloperidol", "class": "Typical Antipsychotic", "starting_dose": "0.5mg", "max_dose": "5mg", "side_effects": "EPS, QT prolongation", "contraindications": "Parkinson's disease"},
-        ],
-    },
-    "Generalized Anxiety Disorder": {
-        "first_line": [
-            {"name": "Sertraline", "class": "SSRI", "starting_dose": "25mg", "max_dose": "200mg", "side_effects": "Nausea, insomnia", "contraindications": "MAOIs"},
-        ],
-    },
-}
-
+# Legacy hard-coded medication dose table removed; use the sourced reference page.
 PHQ9_QUESTIONS = [
     "Little interest or pleasure in doing things",
     "Feeling down, depressed, or hopeless",
@@ -522,8 +561,7 @@ SCALES = {
     "PHQ-2 (brief depression)": {
         "questions": [
             "Little interest or pleasure in doing things (0-3)?",
-            "Feeling down, depressed, or hopeless (0-3)?",
-        ],
+            "Feeling down, depressed, or hopeless (0-3)?",        ],
         "options": ["0", "1", "2", "3"],
         "interpret": lambda s: ("Negative" if s < 3 else "Positive screen - full PHQ-9 recommended"),
     },
@@ -553,152 +591,6 @@ SCALES = {
     },
 }
 
-
-def has_s(sel, s): return s in sel
-
-def severity_grader(score):
-    if score <= 5: return "Mild"
-    if score <= 12: return "Moderate"
-    if score <= 20: return "Severe"
-    return "Very Severe"
-
-def depressive_logic(sel, dur, aff):
-    if not (has_s(sel, "Low mood") or has_s(sel, "Anhedonia")): return 0
-    s = 12
-    for x in ["Fatigue", "Hopelessness", "Excessive guilt", "Suicidal thoughts", "Sleep disturbance", "Poor concentration"]:
-        if has_s(sel, x): s += 2
-    if sum(1 for x in ["Grandiosity", "Increased energy", "Reduced sleep"] if has_s(sel, x)) >= 2: s -= 8
-    if dur in ["Weeks", "Months"]: s += 2
-    if aff == "Depressed": s += 3
-    return max(s, 0)
-
-def mania_logic(sel, dur, sp, th):
-    if not (has_s(sel, "Reduced sleep") and has_s(sel, "Increased energy")): return 0
-    s = 12
-    for x in ["Grandiosity", "Pressured speech", "Racing thoughts", "Risk-taking behavior", "Distractibility"]:
-        if has_s(sel, x): s += 2
-    if dur in ["Days", "Weeks"]: s += 2
-    if sp == "Pressured": s += 3
-    if th == "Flight of ideas": s += 3
-    return max(s, 0)
-
-def psychosis_logic(sel, dur, sp, th):
-    if not (has_s(sel, "Auditory hallucinations") or has_s(sel, "Visual hallucinations") or has_s(sel, "Delusions")): return 0
-    s = 12
-    for x in ["Paranoia", "Disorganized speech", "Negative symptoms"]:
-        if has_s(sel, x): s += 2
-    if dur in ["Months", "Years"]: s += 3
-    if sp == "Disorganized": s += 3
-    if th == "Disorganized": s += 4
-    return max(s, 0)
-
-def delirium_logic(sel, dur, onset, fluc):
-    if not (has_s(sel, "Confusion") and has_s(sel, "Disorientation")): return 0
-    s = 15
-    if has_s(sel, "Fluctuating attention") or has_s(sel, "Visual hallucinations"): s += 3
-    if dur in ["Hours", "Days"]: s += 5
-    if onset == "Sudden": s += 4
-    if fluc: s += 4
-    return max(s, 0)
-
-def diagnose_mdd(sel, dur, imp):
-    cnt = sum(1 for x in ["Low mood", "Anhedonia", "Fatigue", "Hopelessness", "Excessive guilt", "Suicidal thoughts", "Sleep disturbance", "Poor concentration"] if has_s(sel, x))
-    core = has_s(sel, "Low mood") or has_s(sel, "Anhedonia")
-    nom = not (has_s(sel, "Grandiosity") or has_s(sel, "Increased energy"))
-    if cnt >= 5 and core and nom and dur in ["Weeks", "Months"] and imp != "None reported":
-        return {"diagnosis": "Major Depressive Disorder", "status": "CRITERIA FULLY MET", "confidence": "HIGH"}
-    if cnt >= 3:
-        return {"diagnosis": "Major Depressive Disorder", "status": "PARTIAL CRITERIA", "confidence": "MODERATE"}
-    return None
-
-def diagnose_mania(sel, dur):
-    cnt = sum(1 for x in ["Reduced sleep", "Increased energy", "Grandiosity", "Pressured speech", "Racing thoughts", "Risk-taking behavior", "Distractibility"] if has_s(sel, x))
-    if cnt >= 4 and has_s(sel, "Reduced sleep") and has_s(sel, "Increased energy") and dur in ["Days", "Weeks"]:
-        return {"diagnosis": "Bipolar I Disorder - Manic Episode", "status": "CRITERIA FULLY MET", "confidence": "HIGH"}
-    return None
-
-def diagnose_schizophrenia(sel, dur):
-    core = has_s(sel, "Delusions") or has_s(sel, "Auditory hallucinations")
-    cnt = sum(1 for x in ["Auditory hallucinations", "Visual hallucinations", "Delusions", "Paranoia", "Disorganized speech", "Negative symptoms"] if has_s(sel, x))
-    if core and cnt >= 2 and dur in ["Months", "Years"]:
-        return {"diagnosis": "Schizophrenia Spectrum Disorder", "status": "CRITERIA FULLY MET", "confidence": "HIGH"}
-    return None
-
-def diagnose_delirium(sel, dur, fluc):
-    if has_s(sel, "Confusion") and has_s(sel, "Disorientation") and (has_s(sel, "Fluctuating attention") or fluc) and dur in ["Hours", "Days"]:
-        return {"diagnosis": "Delirium", "status": "CRITERIA FULLY MET", "confidence": "HIGH"}
-    return None
-
-def organic_psychosis_detector(sel, onset, fluc, sz, focal, hi):
-    sc = 0
-    if has_s(sel, "Visual hallucinations"): sc += 3
-    if has_s(sel, "Confusion"): sc += 4
-    if fluc: sc += 4
-    if sz: sc += 4
-    if focal: sc += 5
-    if onset == "Sudden": sc += 3
-    if hi: sc += 4
-    if sc >= 15: lvl = "VERY HIGH suspicion of organic psychosis"
-    elif sc >= 10: lvl = "HIGH suspicion of organic psychosis"
-    elif sc >= 6: lvl = "MODERATE suspicion of organic psychosis"
-    else: lvl = "LOW suspicion of organic psychosis"
-    return lvl, sc
-
-def risk_assessment(sel, plan, cmd, vio, means):
-    sc = 0
-    if has_s(sel, "Suicidal thoughts"): sc += 3
-    if plan: sc += 6
-    if cmd: sc += 6
-    if vio: sc += 5
-    if means: sc += 4
-    if sc >= 15: return "CRITICAL RISK", "IMMEDIATE HOSPITALIZATION REQUIRED", sc
-    if sc >= 10: return "HIGH RISK", "URGENT psychiatric consultation required", sc
-    if sc >= 5: return "MODERATE RISK", "Enhanced monitoring required", sc
-    return "LOW RISK", "Routine monitoring", sc
-
-def mixed_features_detector(sel):
-    dep = sum(1 for x in ["Low mood", "Anhedonia", "Hopelessness", "Excessive guilt", "Suicidal thoughts"] if has_s(sel, x))
-    man = sum(1 for x in ["Reduced sleep", "Increased energy", "Grandiosity", "Pressured speech", "Racing thoughts"] if has_s(sel, x))
-    return dep >= 3 and man >= 3
-
-def generate_mse(sp, aff, th, ins, jud):
-    sm = {"Normal": "normal rate and rhythm", "Pressured": "rapid, difficult to interrupt", "Slow": "reduced rate", "Disorganized": "disorganized"}
-    am = {"Normal": "full range", "Flat": "severely reduced", "Depressed": "sad, discouraged", "Labile": "rapidly changing"}
-    tm = {"Normal": "logical and goal-directed", "Tangential": "off-topic", "Disorganized": "illogical", "Flight of ideas": "rapid shifts"}
-    im = {"Good": "excellent awareness", "Partial": "partial recognition", "Poor": "limited awareness"}
-    jm = {"Good": "intact", "Fair": "mildly impaired", "Poor": "moderately impaired", "Impaired": "markedly impaired"}
-    return ("Speech: " + sm.get(sp, "normal") + ". Affect: " + am.get(aff, "normal") + ". Thought: " + tm.get(th, "normal") + ". Insight: " + im.get(ins, "good") + ". Judgment: " + jm.get(jud, "intact") + ".")
-
-def generate_ai_insights(top, sev, risk, formal):
-    L = ["### Clinical Overview", "Primary presentation: **" + top + "** (" + sev.lower() + " severity)."]
-    if formal:
-        names = [d["diagnosis"] for d in formal if d.get("status") == "CRITERIA FULLY MET"]
-        if names:
-            L += ["", "### Criteria", "Meets criteria for: **" + ", ".join(names) + "** (decision support only)."]
-    L += ["", "### Risk"]
-    if "HIGH" in risk or "CRITICAL" in risk:
-        L.append("High/critical risk - do not leave unattended; remove means; emergency services; consider admission.")
-    elif "MODERATE" in risk:
-        L.append("Moderate risk - enhanced monitoring and safety planning.")
-    else:
-        L.append("Low risk - routine monitoring.")
-    L += ["", "### Notes - " + top]
-    edu = {
-        "Depressive Syndrome": ["SSRIs + CBT first-line.", "Monitor suicide risk early in treatment.", "Rule out medical causes."],
-        "Manic Syndrome": ["Lithium/valproate first-line.", "Avoid antidepressants in acute mania.", "Monitor levels/LFTs."],
-        "Psychotic Syndrome": ["Antipsychotics first-line.", "Early intervention improves outcomes.", "Rule out substance/medical causes."],
-        "Delirium Syndrome": ["Medical emergency - treat cause.", "Non-pharm measures first.", "Haloperidol only if severe agitation."],
-    }
-    for x in edu.get(top, ["Correlate with full clinical assessment."]):
-        L.append("- " + x)
-    L += ["", "### Follow-up", "Reassess 1-2 weeks; monitor adherence/side effects; recheck risk each visit."]
-    return "\n".join(L)
-
-def phq9_severity(s):
-    return ("None-Minimal" if s <= 4 else "Mild" if s <= 9 else "Moderate" if s <= 14 else "Moderately Severe" if s <= 19 else "Severe")
-
-def gad7_severity(s):
-    return ("Minimal" if s <= 4 else "Mild" if s <= 9 else "Moderate" if s <= 14 else "Severe")
 
 def suggest_unique_patient_label(base_name, age, sex):
     base = (base_name or "").strip()
@@ -790,7 +682,28 @@ def _clipboard_history():
 def sidebar_context():
     with st.sidebar:
         st.title("PsychAssist v5.2")
-        st.caption("Decision support only - not a diagnosis")
+        st.caption("Clinical decision support — clinician verification required")
+        if USE_AUTH:
+            st.caption("Signed in as: " + str(st.session_state.get("user", "clinician")))
+            st.warning(
+                "Authentication does not yet provide clinician-level patient-data "
+                "isolation. Do not use for multi-clinician production records."
+            )
+            if st.button("Sign out", key="psychassist_signout"):
+                st.session_state.pop("authed", None)
+                st.session_state.pop("user", None)
+                st.rerun()
+        else:
+            st.warning(
+                "Development mode: sign-in is disabled. Do not deploy publicly "
+                "or enter identifiable patient information."
+            )
+        if not USE_ENCRYPTION:
+            st.caption(
+                "Storage notice: application-level encryption for handwritten "
+                "notes is not configured. Use protected infrastructure and "
+                "de-identified test data."
+            )
         c = db()
         try:
             pats = [r[0] for r in c.execute("SELECT name FROM patients WHERE deleted_at IS NULL ORDER BY name").fetchall()]
@@ -947,8 +860,7 @@ def page_interactions():
             if hits:
                 for h in hits:
                     st.error(h[0] + " + " + h[1] + " (" + h[2] + "): " + h[3])
-            else:
-                st.success("No known interactions from the curated table (this does not rule out others).")
+            else:                st.success("No known interactions from the curated table (this does not rule out others).")
 
 
 def page_trends():
@@ -1030,17 +942,26 @@ def page_audit():
     st.dataframe(df, use_container_width=True)
 
 
-st.session_state.user = "guest"
+enforce_authentication()
+if not USE_AUTH:
+    st.warning(
+        "PUBLIC DEPLOYMENT NOTICE: Authentication is disabled. Do not enter or store "
+        "identifiable patient information in this hosted instance. Enable authentication "
+        "and complete privacy/security review before any clinical-record use."
+    )
 sidebar_context()
 
 
 pages = [
     "Register Patient",
+    "Psychiatric History", "Mental Status Examination", "Safety Planning",
+    "Medication Review", "Psychotherapy Sessions", "Appointments & Referrals",
+    "Service Analytics",
     "Assessment", "PHQ-9", "GAD-7", "ADHD", "More Scales",
     "Counselling & Notes", "Treatment Tracker", "Report", "Trends",
     "ICD Lookup", "Drug Interactions", "Chat",
     "History", "Patient Database", "Follow-up",
-    "Epidemiology", "Outcomes", "Audit Log",
+    "Epidemiology", "Drug & Treatment Reference", "Outcomes", "Audit Log",
     "Backup & Restore", "Export Data",
 ]
 page = st.sidebar.radio("Navigation", pages)
@@ -1155,7 +1076,7 @@ if page == "Assessment":
                 org_lvl, org_sc = organic_psychosis_detector(selected, onset_s, fluc, sz, focal, hi)
                 risk_lvl, risk_rec, risk_sc = risk_assessment(selected, risk_suicide, risk_command, risk_violent, risk_means)
                 mse = generate_mse(speech, affect, thought, insight, judgment)
-                rep = "\n".join(["=" * 60, "PSYCHASSIST CLINICAL REPORT", "=" * 60, "", "Patient: " + name + " | Age: " + str(age) + " | Sex: " + sex, "Syndrome: " + top + " | Severity: " + sev, "", "MSE: " + mse, "", "Risk: " + risk_lvl + " (" + str(risk_sc) + "/20) - " + risk_rec, "Organic: " + org_lvl + " (" + str(org_sc) + "/25)"])
+                rep = "\n".join(["=" * 60, "PSYCHASSIST CLINICAL REPORT", "=" * 60, "", "Patient: " + name + " | Age: " + str(age) + " | Sex: " + sex, "Syndrome: " + top + " | Severity: " + sev, "", "MSE: " + mse, "", "Risk review: " + risk_lvl + " (indicator score " + str(risk_sc) + ") - " + risk_rec, "Organic: " + org_lvl + " (" + str(org_sc) + "/25)"])
                 ai = generate_ai_insights(top, sev, risk_lvl, formal)
                 c = db()
                 c.execute("INSERT INTO assessments (patient_name, age, sex, symptoms, syndrome, severity, risk_level, formal_diagnoses, organic_level, organic_score, functional_impairment, mse, duration, onset, pattern, speech, affect, thought_process, insight, judgment, substance_use, neuro_findings, report_text, ai_insights, mdd_criteria, mania_criteria, schizophrenia_criteria, delirium_criteria, mixed_features, symptom_weight, created_by, timestamp) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (name, str(age), sex, ", ".join(selected), top, sev, risk_lvl, str(formal), org_lvl, org_sc, ", ".join(func_imp), mse, duration, onset, pattern, speech, affect, thought, insight, judgment, ", ".join(substance), ", ".join(neuro), rep, ai, str(formal[0]) if formal else "", "", "", "", 1 if mixed_features_detector(selected) else 0, round(sum(0.1 for _ in selected), 2), st.session_state.get("user", "?"), str(datetime.now())))
@@ -1247,8 +1168,7 @@ if page == "More Scales":
     page_more_scales()
 if page == "ICD Lookup":
     page_icd()
-if page == "Drug Interactions":
-    page_interactions()
+if page == "Drug Interactions":    page_interactions()
 if page == "Trends":
     page_trends()
 if page == "Outcomes":
@@ -1580,22 +1500,10 @@ if page == "Follow-up":
 
 
 if page == "Epidemiology":
-    st.title("Epidemiology")
-    days = st.slider("Look-back window (days)", 7, 3650, 365)
-    since = str(date.today() - timedelta(days=days))
-    c = db()
-    df = pd.read_sql_query("SELECT syndrome, severity, risk_level, age, sex FROM assessments WHERE deleted_at IS NULL AND timestamp >= ?", c._raw, params=(since,))
-    c.close()
-    if df.empty:
-        st.info("No data in that window.")
-    else:
-        c1, c2 = st.columns(2)
-        with c1:
-            st.subheader("By syndrome"); st.bar_chart(df["syndrome"].value_counts())
-            st.subheader("By severity"); st.bar_chart(df["severity"].value_counts())
-        with c2:
-            st.subheader("By risk"); st.bar_chart(df["risk_level"].value_counts())
-            st.subheader("By sex"); st.bar_chart(df["sex"].value_counts())
+    render_epidemiology_page(st, pd)
+
+if page == "Drug & Treatment Reference":
+    render_reference_page(st, pd, NATIVE_DRUGS, NATIVE_PROTOCOLS, NATIVE_GUIDELINES)
 
 
 if page == "Export Data":
@@ -1616,6 +1524,10 @@ if page == "Export Data":
         c.close()
         st.subheader(t + " (" + str(len(df)) + " rows)")
         st.download_button("Download " + t + ".csv", df.to_csv(index=False).encode("utf-8"), file_name=t + "_" + str(date.today()) + ".csv", mime="text/csv", key="dl_" + t)
+
+
+if page in ["Psychiatric History", "Mental Status Examination", "Safety Planning", "Medication Review", "Psychotherapy Sessions", "Appointments & Referrals", "Service Analytics"]:
+    render_workflow_page(page, db, st, pd, date, datetime)
 
 
 st.markdown("<style>@media print {.stSidebar, header, .stDeployButton, .stButton, .stDownloadButton {display:none !important;}}</style>", unsafe_allow_html=True)
