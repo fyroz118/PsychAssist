@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -31,6 +32,7 @@ private data class Module(val title: String, val detail: String, val route: Stri
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PsychAssistApp(db: PsychAssistDatabase) {
+    LaunchedEffect(Unit) { ReferenceSeeder.seed(db) }
     val nav = rememberNavController()
     val modules = listOf(
         Module("Clinical workspace", "Structured psychiatric history, MSE and clinical notes.", "clinical"),
@@ -202,6 +204,7 @@ private fun EpidemiologyScreen(db: PsychAssistDatabase, nav: NavHostController) 
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ClinicalScreen(db: PsychAssistDatabase, nav: NavHostController) {
     val scope = rememberCoroutineScope()
