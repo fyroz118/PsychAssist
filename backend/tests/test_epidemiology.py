@@ -34,6 +34,8 @@ def test_summary_calculates_crude_rate():
     assert dhaka["crude_rate_per_100000"] == pytest.approx(120.0)
 
 def test_small_cells_are_suppressed():
-    result=summarize(sample(), suppression_threshold=8)
-    dhaka=next(x for x in result["summary"] if x["geography"]=="Dhaka")
+    rows = sample()
+    rows[0]["case_count"] = 7
+    result = summarize(rows, suppression_threshold=8)
+    dhaka = next(x for x in result["summary"] if x["geography"] == "Dhaka")
     assert dhaka["display_count"] is None
