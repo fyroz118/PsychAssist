@@ -65,7 +65,7 @@ GitHub Actions builds a debug APK:
 2. Select **Build Android APK**.
 3. Open the latest successful run on `personal-psychiatry-reference`.
 4. Under **Artifacts**, download `psychassist-debug-apk`.
-5. Extract the ZIP and install `app-debug.apk) on the Android device. Android may ask you to permit installation from that file manager/browser.
+5. Extract the ZIP and install `app-debug.apk` on the Android device. Android may ask you to permit installation from that file manager/browser.
 
 This APK requires an internet connection and a working hosted Streamlit deployment. It does not contain a local copy of the Streamlit server or a fully offline clinical reference database. The SQLite reference database is created on the server-side app filesystem at runtime; persistence depends on the hosting environment. Do not use this deployment for identifiable patient records.
 
