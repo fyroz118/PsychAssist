@@ -213,7 +213,7 @@ def render_reference_page(st):
             "GAD, panic disorder, OCD, PTSD, ADHD and delirium."
         )
         st.markdown(
-            "**Not yet included**\n"
+            "**Newer specialist agents**\nCariprazine, lumateperone, brexpiprazole, esketamine and zuranolone are listed with jurisdiction-specific indications and cautions from current US FDA product information. These entries are not evidence of Bangladesh registration, supply or routine guideline-first-line status.\n\n**Not yet included**\n"
             "- Verified Bangladesh-specific dose ranges, brand/registration status, prices or stock.\n"
             "- Paediatric, pregnancy/perinatal and geriatric-specific regimens.\n"
             "- Full interaction checker, renal/hepatic dose adjustment tables and pharmacogenomics.\n"
