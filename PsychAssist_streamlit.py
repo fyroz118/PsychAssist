@@ -63,6 +63,8 @@ from psychassist_auth import valid_login as _check_credentials
 from psychassist_db import adapt_sql
 from psychassist_workflows import ensure_workflow_tables, render_workflow_page
 from psychassist_epidemiology import render_epidemiology_page
+from psychassist_native_reference import render_reference_page
+from psychassist_native_reference_data import DRUGS as NATIVE_DRUGS, PROTOCOLS as NATIVE_PROTOCOLS, GUIDELINES as NATIVE_GUIDELINES
 
 try:
     from fpdf import FPDF
@@ -993,7 +995,7 @@ pages = [
     "Counselling & Notes", "Treatment Tracker", "Report", "Trends",
     "ICD Lookup", "Drug Interactions", "Chat",
     "History", "Patient Database", "Follow-up",
-    "Epidemiology", "Outcomes", "Audit Log",
+    "Epidemiology", "Drug & Treatment Reference", "Outcomes", "Audit Log",
     "Backup & Restore", "Export Data",
 ]
 page = st.sidebar.radio("Navigation", pages)
@@ -1533,6 +1535,9 @@ if page == "Follow-up":
 
 if page == "Epidemiology":
     render_epidemiology_page(st, pd)
+
+if page == "Drug & Treatment Reference":
+    render_reference_page(st, pd, NATIVE_DRUGS, NATIVE_PROTOCOLS, NATIVE_GUIDELINES)
 
 
 if page == "Export Data":
