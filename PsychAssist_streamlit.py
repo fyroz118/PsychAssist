@@ -943,6 +943,12 @@ def page_audit():
 
 
 enforce_authentication()
+if not USE_AUTH:
+    st.warning(
+        "PUBLIC DEPLOYMENT NOTICE: Authentication is disabled. Do not enter or store "
+        "identifiable patient information in this hosted instance. Enable authentication "
+        "and complete privacy/security review before any clinical-record use."
+    )
 sidebar_context()
 
 
