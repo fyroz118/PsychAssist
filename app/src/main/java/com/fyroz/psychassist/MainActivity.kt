@@ -140,8 +140,6 @@ private fun EpidemiologyScreen(db: PsychAssistDatabase, nav: NavHostController) 
     var source by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     val total = records.sumOf { it.caseCount }
-    val denominatorTotal = records.mapNotNull { it.denominator }.distinct().sum()
-    val rate = if (denominatorTotal > 0) total.toDouble() / denominatorTotal * 100000 else null
     Page("Mental-health epidemiology", nav) { padding ->
         LazyColumn(Modifier.padding(padding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
@@ -185,6 +183,12 @@ private fun EpidemiologyScreen(db: PsychAssistDatabase, nav: NavHostController) 
                     }
                 }
             }
+            item { Text("Descriptive analysis", style = MaterialTheme.typography.titleLarge); Text("Cases by geography", style = MaterialTheme.typography.titleMedium) }
+            val byGeo = records.groupBy { it.geography }.mapValues { entry -> entry.value.sumOf { it.caseCount } }.toList().sortedByDescending { it.second }
+            items(byGeo) { (geo, n) -> Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(geo); Text(n.toString()) }; LinearProgressIndicator(progress = { if (total > 0) n.toFloat() / total else 0f }, modifier = Modifier.fillMaxWidth()) } }
+            item { Text("Reported cases by period", style = MaterialTheme.typography.titleMedium) }
+            val byPeriod = records.groupBy { it.period }.mapValues { entry -> entry.value.sumOf { it.caseCount } }.toList().sortedBy { it.first }
+            items(byPeriod) { (periodLabel, n) -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(periodLabel); Text(n.toString()) } }
             item { Text("Recorded observations", style = MaterialTheme.typography.titleLarge) }
             items(records) { item ->
                 ElevatedCard(Modifier.fillMaxWidth()) {
@@ -192,14 +196,16 @@ private fun EpidemiologyScreen(db: PsychAssistDatabase, nav: NavHostController) 
                         Text(item.period + " · " + item.geography, style = MaterialTheme.typography.titleMedium)
                         Text(item.caseDefinition + " · " + item.ageGroup + " · " + item.sex)
                         Text("Cases: " + item.caseCount + " · denominator: " + (item.denominator?.toString() ?: "not supplied"))
+                        item.denominator?.takeIf { it > 0 }?.let { d -> Text("Crude rate: " + "%.1f".format(item.caseCount.toDouble() / d * 100000) + " per 100,000") }
                         Text("Source: " + item.source, style = MaterialTheme.typography.bodySmall)
                         TextButton(onClick = { scope.launch { db.dao().deleteObservation(item.id) } }) { Text("Delete") }
                     }
                 }
             }
-            item {
-                Text("Interpretation: the displayed rate is a crude aggregate rate using supplied denominators. It is not automatically incidence or prevalence. Confirm case definition, period, population at risk and denominator validity. This alpha does not yet perform age standardisation, confidence intervals or outbreak inference.")
-            }
+            item { Text("Surveillance performance quick review", style = MaterialTheme.typography.titleLarge); Text("Enter counts from a defined reporting period. These indicators describe data-system performance, not disease burden.") }
+            item { SurveillanceMetric("Reporting completeness", "Reports received / reports expected", "Completeness") }
+            item { SurveillanceMetric("Reporting timeliness", "Reports received by deadline / reports expected", "Timeliness") }
+            item { Text("Interpretation: per-observation crude rates are not automatically incidence or prevalence. Confirm case definition, period, population at risk and denominator validity. This alpha does not yet perform age standardisation, confidence intervals, epidemic curve modelling or outbreak inference.") }
         }
     }
 }
@@ -331,6 +337,26 @@ private fun SettingsScreen(nav: NavHostController) {
             Text("No account, cloud sync or remote AI service is configured.")
             Text("Do not store identifiable patient information in this alpha. It has not undergone a security or clinical validation review.")
             Text("Backup, restore, encryption-at-rest configuration, role-based access, audit export and data deletion controls remain to be implemented before real clinical deployment.")
+        }
+    }
+}
+
+@Composable
+private fun SurveillanceMetric(title: String, formula: String, label: String) {
+    var numerator by remember { mutableStateOf("") }
+    var denominator by remember { mutableStateOf("") }
+    val n = numerator.toDoubleOrNull()
+    val d = denominator.toDoubleOrNull()
+    val result = if (n != null && d != null && d > 0 && n >= 0 && n <= d) n / d * 100 else null
+    ElevatedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(formula, style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(numerator, { numerator=it }, label={Text("Numerator")}, keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number), modifier=Modifier.weight(1f))
+                OutlinedTextField(denominator, { denominator=it }, label={Text("Denominator")}, keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number), modifier=Modifier.weight(1f))
+            }
+            Text(result?.let { "$label: %.1f%%".format(it) } ?: "Enter valid values; numerator must not exceed denominator.")
         }
     }
 }
