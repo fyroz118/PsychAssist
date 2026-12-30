@@ -63,6 +63,8 @@ from psychassist_auth import valid_login as _check_credentials
 from psychassist_db import adapt_sql
 from psychassist_workflows import ensure_workflow_tables, render_workflow_page
 from psychassist_epidemiology import render_epidemiology_page
+from psychassist_native_reference import render_reference_page
+from psychassist_native_reference_data import DRUGS as NATIVE_DRUGS, PROTOCOLS as NATIVE_PROTOCOLS, GUIDELINES as NATIVE_GUIDELINES
 
 try:
     from fpdf import FPDF
@@ -317,47 +319,7 @@ DRUG_INTERACTIONS = [
     ("Lamotrigine", "OCP", "Moderate", "OCP reduces lamotrigine levels."),
 ]
 
-medication_database = {
-    "Major Depressive Disorder": {
-        "first_line": [
-            {"name": "Sertraline", "class": "SSRI", "starting_dose": "50mg", "max_dose": "200mg", "side_effects": "Nausea, headache, insomnia, sexual dysfunction", "contraindications": "MAOIs within 14 days"},
-            {"name": "Escitalopram", "class": "SSRI", "starting_dose": "10mg", "max_dose": "20mg", "side_effects": "Nausea, fatigue, insomnia", "contraindications": "MAOIs, pimozide"},
-            {"name": "Fluoxetine", "class": "SSRI", "starting_dose": "20mg", "max_dose": "80mg", "side_effects": "Nervousness, anxiety, insomnia", "contraindications": "MAOIs, thioridazine"},
-        ],
-        "second_line": [
-            {"name": "Bupropion", "class": "NDRI", "starting_dose": "150mg", "max_dose": "300mg", "side_effects": "Agitation, dry mouth, insomnia", "contraindications": "Seizure disorder, eating disorders"},
-        ],
-        "augmentation": [
-            {"name": "Aripiprazole", "class": "Atypical Antipsychotic", "starting_dose": "2-5mg", "max_dose": "15mg", "side_effects": "Akathisia, weight gain", "contraindications": "Hypersensitivity"},
-        ],
-    },
-    "Bipolar I Disorder - Manic Episode": {
-        "first_line": [
-            {"name": "Lithium", "class": "Mood Stabilizer", "starting_dose": "300mg", "max_dose": "1800mg", "side_effects": "Tremor, polydipsia, polyuria", "contraindications": "Severe renal disease"},
-            {"name": "Valproate", "class": "Anticonvulsant", "starting_dose": "250mg", "max_dose": "60mg/kg", "side_effects": "Sedation, tremor, weight gain", "contraindications": "Hepatic disease, pregnancy"},
-        ],
-        "second_line": [
-            {"name": "Olanzapine", "class": "Atypical Antipsychotic", "starting_dose": "10mg", "max_dose": "20mg", "side_effects": "Weight gain, metabolic syndrome", "contraindications": "Dementia-related psychosis"},
-        ],
-    },
-    "Schizophrenia Spectrum Disorder": {
-        "first_line": [
-            {"name": "Risperidone", "class": "Atypical Antipsychotic", "starting_dose": "2mg", "max_dose": "8mg", "side_effects": "EPS, weight gain", "contraindications": "Hypersensitivity"},
-            {"name": "Aripiprazole", "class": "Atypical Antipsychotic", "starting_dose": "10mg", "max_dose": "30mg", "side_effects": "Akathisia, insomnia", "contraindications": "Hypersensitivity"},
-        ],
-    },
-    "Delirium": {
-        "first_line": [
-            {"name": "Haloperidol", "class": "Typical Antipsychotic", "starting_dose": "0.5mg", "max_dose": "5mg", "side_effects": "EPS, QT prolongation", "contraindications": "Parkinson's disease"},
-        ],
-    },
-    "Generalized Anxiety Disorder": {
-        "first_line": [
-            {"name": "Sertraline", "class": "SSRI", "starting_dose": "25mg", "max_dose": "200mg", "side_effects": "Nausea, insomnia", "contraindications": "MAOIs"},
-        ],
-    },
-}
-
+# Legacy hard-coded medication dose table removed; use the sourced reference page.
 PHQ9_QUESTIONS = [
     "Little interest or pleasure in doing things",
     "Feeling down, depressed, or hopeless",
@@ -981,6 +943,12 @@ def page_audit():
 
 
 enforce_authentication()
+if not USE_AUTH:
+    st.warning(
+        "PUBLIC DEPLOYMENT NOTICE: Authentication is disabled. Do not enter or store "
+        "identifiable patient information in this hosted instance. Enable authentication "
+        "and complete privacy/security review before any clinical-record use."
+    )
 sidebar_context()
 
 
@@ -993,7 +961,7 @@ pages = [
     "Counselling & Notes", "Treatment Tracker", "Report", "Trends",
     "ICD Lookup", "Drug Interactions", "Chat",
     "History", "Patient Database", "Follow-up",
-    "Epidemiology", "Outcomes", "Audit Log",
+    "Epidemiology", "Drug & Treatment Reference", "Outcomes", "Audit Log",
     "Backup & Restore", "Export Data",
 ]
 page = st.sidebar.radio("Navigation", pages)
@@ -1533,6 +1501,9 @@ if page == "Follow-up":
 
 if page == "Epidemiology":
     render_epidemiology_page(st, pd)
+
+if page == "Drug & Treatment Reference":
+    render_reference_page(st, pd, NATIVE_DRUGS, NATIVE_PROTOCOLS, NATIVE_GUIDELINES)
 
 
 if page == "Export Data":
