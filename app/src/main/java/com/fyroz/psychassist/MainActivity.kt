@@ -149,7 +149,8 @@ private fun EpidemiologyScreen(db: PsychAssistDatabase, nav: NavHostController) 
                     MetricCard("Strata", records.size.toString(), Modifier.weight(1f))
                     MetricCard("Recorded cases", total.toString(), Modifier.weight(1f))
                 }
-                MetricCard("Crude rate / 100,000", rate?.let { "%.1f".format(it) } ?: "Denominator unavailable", Modifier.fillMaxWidth())
+                MetricCard("Reporting periods", records.map { it.period }.distinct().size.toString(), Modifier.fillMaxWidth())
+                Text("Crude rates are calculated per observation below; do not combine denominators across unrelated periods or strata.", style = MaterialTheme.typography.bodySmall)
             }
             item {
                 ElevatedCard(Modifier.fillMaxWidth()) {
